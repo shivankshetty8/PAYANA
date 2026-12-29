@@ -34,16 +34,17 @@ if (DEMO && !(S.passengers || []).some(p => p.phone === '5550020001')) {
   S.passengers.unshift({ id: 'P-0001', name: 'Ananya', kn: 'ಅನನ್ಯ', phone: '5550020001', women: true, at: Date.now() - 40 * Core.DAY, consentAt: Date.now() - 40 * Core.DAY, terms: Core.TERMS, train: true });
 }
 let timer = null, sbBusy = false, sbDirty = false;
-function syncSupabase(buf) {
+function syncSupabase(state, buf) {
   if (!supabase.configured) return;
   if (sbBusy) { sbDirty = true; return; }
   sbBusy = true;
-  supabase.saveState(buf).catch(e => console.error(e.message)).finally(() => {
+  const sealed = buf || seal(state);
+  supabase.syncAll(state, sealed, Core).catch(e => console.error('Supabase sync failed:', e.message)).finally(() => {
     sbBusy = false;
-    if (sbDirty) { sbDirty = false; try { syncSupabase(seal(S)); } catch (e) { } }
+    if (sbDirty) { sbDirty = false; try { syncSupabase(S, seal(S)); } catch (e) { } }
   });
 }
-function write() { if (timer) { clearTimeout(timer); timer = null; } const buf = seal(S); fs.writeFileSync(FILE + '.tmp', buf, { mode: 0o600 }); fs.renameSync(FILE + '.tmp', FILE); syncSupabase(buf); }
+function write() { if (timer) { clearTimeout(timer); timer = null; } const buf = seal(S); fs.writeFileSync(FILE + '.tmp', buf, { mode: 0o600 }); fs.renameSync(FILE + '.tmp', FILE); syncSupabase(S, buf); }
 function save() { clearTimeout(timer); timer = setTimeout(write, 300); }
 function backup() { const b = path.join(DIR, 'backups'); fs.mkdirSync(b, { recursive: true }); fs.writeFileSync(path.join(b, 'state-' + new Date().toISOString().slice(0, 13).replace(/\D/g, '') + '.enc'), seal(S), { mode: 0o600 }); fs.readdirSync(b).sort().slice(0, -48).forEach(f => fs.unlinkSync(path.join(b, f))); }
 /* retention: personal links on old finished rides are dropped after the set number of days */
@@ -227,6 +228,7 @@ const OPEN = ['complain'];
 async function api(req, res, url) {
   const p = url.pathname.replace(/^\/api\//, ''), ip = req.headers['true-client-ip'] || (req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.socket.remoteAddress;
   if (p === 'ping') return send(res, 200, { sari: true, ai: !!GEMINI_KEY, maps: !!(GEOAPIFY_KEY || MAPS_KEY), mapsProvider: GEOAPIFY_KEY ? 'geoapify' : MAPS_KEY ? 'google' : 'local', sms: !!(SMS_URL && SMS_KEY), supabase: supabase.configured });
+  if (p === 'db-status') { limit('db|' + ip, 60, 6e4); return send(res, 200, await supabase.checkStatus()); }
   if (p === 'events') {
     const cnt = liveByIp.get(ip) || 0; if (cnt >= 10) return send(res, 429, { error: 'slow' });
     liveByIp.set(ip, cnt + 1);
@@ -303,8 +305,14 @@ http.createServer(async (req, res) => {
   console.log('Payana is running: http://localhost:' + PORT + (DEMO ? '  (demo mode: login codes show on screen)' : ''));
   if (supabase.configured) {
     supabase.loadState().then(buf => {
-      if (buf && !fs.existsSync(FILE)) { S = seed.trim(open(buf), Date.now()); save(); console.log('Loaded encrypted state from Supabase.'); }
-    }).catch(e => console.error('Supabase startup check:', e.message));
+      if (buf) {
+        try { S = seed.trim(open(buf), Date.now()); write(); console.log('Loaded encrypted state from Supabase.'); return; } catch (e) { console.error('Supabase decrypt fallback to local:', e.message); }
+      }
+      syncSupabase(S, seal(S));
+    }).catch(e => {
+      console.error('Supabase startup check:', e.message);
+      syncSupabase(S, seal(S));
+    });
   }
 });
 process.on('SIGTERM', () => { write(); process.exit(0); }); process.on('SIGINT', () => { write(); process.exit(0); });
