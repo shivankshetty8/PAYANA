@@ -58,7 +58,7 @@ function seed(now) {
   /* inspections */
   const ins = (i, n, days, vio, action, place, note) => s.inspections.push({ id: 'IN-' + String(i).padStart(4, '0'), at: now - days * DAY, officer: 'SMG-TP-101', driverId: d(n).id, vehicleId: d(n).vehicleId, plate: s.vehicles[n - 1].plate, code: C.idCode(d(n)), standId: d(n).standId, place, night: i % 3 === 0, result: vio.length ? 'violation' : 'ok', violations: vio, action, note });
   ins(18, 1, 1, [], 'none', 'Railway Station', 'All documents current.'); ins(17, 5, 4, ['overcharge'], 'challan', 'Private Bus Stand', 'Fare above ticket confirmed.'); ins(16, 3, 6, ['docs'], 'notice', 'KSRTC Bus Stand', 'Fitness certificate lapsed.');
-  C.apply(s, { role: 'any', id: 'seed' }, 'demoClock', { at: null }, { now });
+  C.apply(s, { role: 'admin', id: 'SMG-TA-001' }, 'demoClock', { at: null }, { now });
   return s;
 }
 /* Saved data from an older version: the extra sample people go, everyone who signed up stays with their own records. */

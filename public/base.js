@@ -194,9 +194,9 @@ const csv = (name, rows) => saveFile(name, new Blob(['\ufeff' + rows.map(r => r.
 
 /* A4 page drawn on a canvas, so Kannada prints correctly in the PDF */
 async function pdfPage(name, draw) {
-  try { await Promise.all([document.fonts.load('700 30px "Noto Sans Kannada"', 'ಕ'), document.fonts.load('400 30px "Noto Sans Kannada"', 'ಕ'), document.fonts.load('700 30px Inter')]); } catch (e) { }
+  try { await Promise.all([document.fonts.load('700 30px "Noto Sans Kannada"', 'ಕ'), document.fonts.load('400 30px "Noto Sans Kannada"', 'ಕ'), document.fonts.load('400 30px "Noto Sans Devanagari"', 'क'), document.fonts.load('400 30px "Noto Sans Arabic"', 'ا'), document.fonts.load('700 30px Inter')]); } catch (e) { }
   const c = document.createElement('canvas'); c.width = 1240; c.height = 1754; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 1240, 1754);
-  const T = (s, x, y, size, w, col, max) => { g.font = `${w || 400} ${size}px Inter,"Noto Sans Kannada",sans-serif`; g.fillStyle = col || '#0A1B33'; if (!max) { g.fillText(s, x, y); return y; } let line = ''; for (const wd of String(s).split(/\s+/)) { if (g.measureText(line + ' ' + wd).width > max && line) { g.fillText(line, x, y); y += size * 1.5; line = wd; } else line = line ? line + ' ' + wd : wd; } g.fillText(line, x, y); return y; };
+  const T = (s, x, y, size, w, col, max) => { g.font = `${w || 400} ${size}px Inter,"Noto Sans Kannada","Noto Sans Devanagari","Noto Sans Arabic",sans-serif`; g.fillStyle = col || '#0A1B33'; if (!max) { g.fillText(s, x, y); return y; } let line = ''; for (const wd of String(s).split(/\s+/)) { if (g.measureText(line + ' ' + wd).width > max && line) { g.fillText(line, x, y); y += size * 1.5; line = wd; } else line = line ? line + ' ' + wd : wd; } g.fillText(line, x, y); return y; };
   const img = src => new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });
   const svg = s => img('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(s.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" ')));
   await draw(g, T, img, svg); const { jsPDF } = window.jspdf, p = new jsPDF({ unit: 'pt', format: 'a4' }); p.addImage(c.toDataURL('image/jpeg', .9), 'JPEG', 0, 0, 595.28, 841.89); await saveFile(name, p.output('blob'));

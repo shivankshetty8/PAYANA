@@ -70,6 +70,7 @@ const DEMO = () => ({
 const link = (v, t) => `<button type="button" class="il" data-a="go" data-v="${v}">${t}</button>`;
 const consent = () => `<label class="ck"><input type="checkbox" data-f="ok" ${F('ok') ? 'checked' : ''}><span>${L('I am 18 or older. I agree to the', 'ನನಗೆ 18 ವರ್ಷ ತುಂಬಿದೆ. ನಾನು ಇವನ್ನು ಒಪ್ಪುತ್ತೇನೆ:')} ${link('terms', L('Terms of use', 'ಬಳಕೆಯ ನಿಯಮಗಳು'))} ${L('and the', 'ಮತ್ತು')} ${link('data', L('Privacy notice', 'ಗೌಪ್ಯತಾ ಸೂಚನೆ'))}</span></label><button class="lk" data-a="go" data-v="data">${L('Read how we handle your data', 'ನಿಮ್ಮ ಡೇಟಾ ಹೇಗೆ ನಿರ್ವಹಿಸುತ್ತೇವೆ ಓದಿ')}</button>
   <label class="ck opt1"><input type="checkbox" data-f="train" ${F('train') ? 'checked' : ''}><span class="sm">${L('Allow Payana to use my rides and complaints, without my name or numbers, to train and improve its AI. Optional. You can change this any time in Settings.', 'ಹೆಸರು ಮತ್ತು ಸಂಖ್ಯೆ ತೆಗೆದು ನನ್ನ ಸವಾರಿ ಮತ್ತು ದೂರುಗಳನ್ನು ಪಯಣ ತನ್ನ ಎಐ ಕಲಿಕೆಗೆ ಬಳಸಬಹುದು. ಇದು ಐಚ್ಛಿಕ. ಸೆಟ್ಟಿಂಗ್ಸ್‌ನಲ್ಲಿ ಯಾವಾಗ ಬೇಕಾದರೂ ಬದಲಿಸಬಹುದು.')}</span></label>`;
+const dpdpLoginBox = () => `<div class="st0"><label class="ck"><input type="checkbox" data-f="dpdp" ${F('dpdp') ? 'checked' : ''} data-a="dpdpTog"><span class="sm">${L('I confirm and consent under the', 'ನಾನು ಇವನ್ನು ದೃಢೀಕರಿಸಿ ಒಪ್ಪುತ್ತೇನೆ:')} ${link('data', L('DPDP Act, 2023 & Privacy Notice', 'DPDP ಕಾಯ್ದೆ, 2023 ಮತ್ತು ಗೌಪ್ಯತಾ ಸೂಚನೆ'))}</span></label>${ui.dpdpErr ? `<span class="ferr" role="alert">${esc(ui.dpdpErr)}</span>` : ''}</div>`;
 function vLogin() {
   const m = ui.mode || (keep.get('been') ? 'in' : 'up'), r = ui.role || 'passenger', o = ui.otp, pol = r === 'police'; ui.role = r; ui.mode = m;
   const slogan = L('Every auto checked. Every fare fixed.', 'ಪ್ರತಿ ಆಟೋ ಪರಿಶೀಲಿತ. ಪ್ರತಿ ದರ ನಿಗದಿತ.');
@@ -79,7 +80,6 @@ function vLogin() {
   const id = inp('lid', pol ? L('Badge number', 'ಬ್ಯಾಡ್ಜ್ ಸಂಖ್ಯೆ') : r === 'driver' ? L('Mobile number linked to Aadhaar', 'ಆಧಾರ್‌ಗೆ ಜೋಡಿಸಿದ ಮೊಬೈಲ್ ಸಂಖ್ಯೆ') : L('Mobile number', 'ಮೊಬೈಲ್ ಸಂಖ್ಯೆ'), { ph: pol ? 'SMG-TP-101' : '98xxxxxxxx', type: pol ? 'text' : 'tel', err: ui.lidErr || '', at: pol ? 'autocapitalize="characters"' : 'inputmode="numeric" maxlength="10"' });
   const code = o ? `<p>${pol ? L('Code sent to the mobile on your service record', 'ಸೇವಾ ದಾಖಲೆಯಲ್ಲಿರುವ ಮೊಬೈಲ್‌ಗೆ ಕೋಡ್ ಕಳುಹಿಸಲಾಗಿದೆ') : L('Code sent to', 'ಕೋಡ್ ಕಳುಹಿಸಲಾಗಿದೆ')} <b class="ltr">${esc(o.to)}</b></p>${o.demo ? `<p class="note i">${L('Demo: no SMS is sent. Your code is', 'ಡೆಮೊ: ಎಸ್‌ಎಂಎಸ್ ಹೋಗುವುದಿಲ್ಲ. ನಿಮ್ಮ ಕೋಡ್')} <b class="num">${esc(o.demo)}</b></p>` : ''}${inp('lcode', L('6-digit code', '6 ಅಂಕಿಯ ಕೋಡ್'), { cls: 'otp', at: 'inputmode="numeric" maxlength="6"' })}${btn('verify', L('Continue', 'ಮುಂದುವರಿಯಿರಿ'), 'f')}<button class="lk" data-a="otpBack">${L('Use a different number', 'ಬೇರೆ ಸಂಖ್ಯೆ ಬಳಸಿ')}</button>` : '';
   const sw = (v, a, b) => `<p class="sm ctr">${a} <button class="il" data-a="mode" data-v="${v}">${b}</button></p>`, toIn = sw('in', L('Already have an account?', 'ಈಗಾಗಲೇ ಖಾತೆ ಇದೆಯೇ?'), L('Log in', 'ಲಾಗಿನ್')), toUp = sw('up', L('New here?', 'ಹೊಸಬರೇ?'), L('Sign up', 'ನೋಂದಣಿ'));
-const dpdpLoginBox = () => `<div class="st0"><label class="ck"><input type="checkbox" data-f="dpdp" ${F('dpdp') ? 'checked' : ''} data-a="dpdpTog"><span class="sm">${L('I confirm and consent under the', 'ನಾನು ಇವನ್ನು ದೃಢೀಕರಿಸಿ ಒಪ್ಪುತ್ತೇನೆ:')} ${link('data', L('DPDP Act, 2023 & Privacy Notice', 'DPDP ಕಾಯ್ದೆ, 2023 ಮತ್ತು ಗೌಪ್ಯತಾ ಸೂಚನೆ'))}</span></label>${ui.dpdpErr ? `<span class="ferr" role="alert">${esc(ui.dpdpErr)}</span>` : ''}</div>`;
   const form = o ? code : m === 'in' ? `${roles}${id}${dpdpLoginBox()}${btn('otp', L('Send code', 'ಕೋಡ್ ಕಳುಹಿಸಿ'), 'f')}${pol ? '' : toUp}` : pol ? `${roles}<p class="note i">${L('Police accounts are made by the administrator. If you have a badge number, log in with it.', 'ಪೊಲೀಸ್ ಖಾತೆಗಳನ್ನು ಆಡಳಿತಾಧಿಕಾರಿ ತೆರೆಯುತ್ತಾರೆ. ಬ್ಯಾಡ್ಜ್ ಸಂಖ್ಯೆ ಇದ್ದರೆ ಅದರಿಂದ ಲಾಗಿನ್ ಮಾಡಿ.')}</p>${btn('mode', L('Log in with your badge', 'ಬ್ಯಾಡ್ಜ್ ಮೂಲಕ ಲಾಗಿನ್'), 'f', 'data-v="in"')}` : `${roles}${inp('jname', L('Your name', 'ನಿಮ್ಮ ಹೆಸರು'), { ph: L('For example, Ravi Kumar', 'ಉದಾ: ರವಿ ಕುಮಾರ್') })}${id}${consent()}${btn('otp', L('Create account', 'ಖಾತೆ ತೆರೆಯಿರಿ'), 'f')}${toIn}`;
   const demo = o ? '' : `<div class="st1"><span class="lbl">${L('Or try a demo account', 'ಅಥವಾ ಡೆಮೊ ಖಾತೆ ಪ್ರಯತ್ನಿಸಿ')}</span><ul class="card list0">${DEMO()[r].map(x => `<li><button class="rb" data-a="demoIn" data-v="${x[0]}"><span class="av2">${esc(x[1][0])}</span><span class="grow"><b>${L(x[1], x[2])}</b><span class="ty">${x[3]}</span></span>${ic('go', 20)}</button></li>`).join('')}</ul></div>`;
   const check_ = `<section class="card pad st"><div class="st0"><h2 class="h2">${L('Check the auto before you get in', 'ಹತ್ತುವ ಮೊದಲು ಆಟೋ ಪರಿಶೀಲಿಸಿ')}</h2><p class="sm mut">${L('No account needed. You see the driver, the plate and whether the papers are valid.', 'ಖಾತೆ ಬೇಡ. ಚಾಲಕ, ನಂಬರ್ ಪ್ಲೇಟ್ ಮತ್ತು ದಾಖಲೆಗಳ ಸ್ಥಿತಿ ಕಾಣುತ್ತದೆ.')}</p></div>${checkBox('KA-14-ZY-1037')}</section><ul class="card list0">${rowBtn('report', 'flag', L('Report an auto', 'ಆಟೋ ಬಗ್ಗೆ ದೂರು'))}${rowBtn('track1', 'list', L('Follow a complaint', 'ದೂರಿನ ಸ್ಥಿತಿ ನೋಡಿ'))}</ul>`;
@@ -115,15 +115,19 @@ A.verify = async () => {
     go('join');
   } catch (e) { toast(errText(e), 1); }
 };
-async function quick(role, id, dpdp) { ui.role = role; const o = await Store.otp(role, id, dpdp); await Store.verify(role, id, o.demo); ui.sheet = null; }
+async function quick(role, id, dpdp) { ui.role = role; const o = await Store.otp(role, id, dpdp !== false); await Store.verify(role, id, o.demo); ui.sheet = null; }
 A.demoIn = async el => {
-  if (ui.mode === 'in' && !F('dpdp')) { ui.dpdpErr = L('Please tick the DPDP Act, 2023 consent box to continue.', 'ಮುಂದುವರಿಯಲು DPDP ಕಾಯ್ದೆ ಒಪ್ಪಿಗೆ ಬಾಕ್ಸ್ ಟಿಕ್ ಮಾಡಿ.'); render(); return; }
+  if (ui.mode === 'in' ? !F('dpdp') : (ui.role !== 'police' && !F('ok'))) {
+    if (ui.mode === 'in') { ui.dpdpErr = L('Please tick the DPDP Act, 2023 consent box to continue.', 'ಮುಂದುವರಿಯಲು DPDP ಕಾಯ್ದೆ ಒಪ್ಪಿಗೆ ಬಾಕ್ಸ್ ಟಿಕ್ ಮಾಡಿ.'); render(); }
+    else toast(errText({ key: 'needConsent' }), 1);
+    return;
+  }
   ui.dpdpErr = '';
   try { await quick(ui.role, el.dataset.v, true); ui.f = {}; ui.done = null; ui.ins = null; ui.sub = null; keep.set('been', 1); welcome(); } catch (e) { toast(errText(e), 1); }
 };
 /* after log in: ask for consent if these terms were never accepted, then the short how-to for this profile, once */
 const needsTerms = () => ['passenger', 'driver'].includes(Store.actor.role) && Store.V.me && Store.V.me.terms !== Core.TERMS;
-function welcome() { const k = 'tut.' + Store.actor.id, wait = Store.actor.role === 'driver' && Store.V.me.status !== 'approved'; ui.hist = []; ui.tut = !wait && !keep.get(k) ? { i: 0 } : null; if (!wait) keep.set(k, 1); go(roleHome()); if (needsTerms()) { ui.f.train = !!Store.V.me.train; ui.f.ok = false; ui.sheet = 'consent'; render(); } }
+function welcome() { if (typeof startGpsWatch === 'function') startGpsWatch(); const k = 'tut.' + Store.actor.id, wait = Store.actor.role === 'driver' && Store.V.me.status !== 'approved'; ui.hist = []; ui.tut = !wait && !keep.get(k) ? { i: 0 } : null; if (!wait) keep.set(k, 1); go(roleHome()); if (needsTerms()) { ui.f.train = !!Store.V.me.train; ui.f.ok = false; ui.sheet = 'consent'; render(); } }
 const shConsent = () => `<div class="sheetw"><span class="scrim"></span><div class="sheet" role="dialog" aria-modal="true"><h2 class="h2">${L('Our terms have changed', 'ನಮ್ಮ ನಿಯಮಗಳು ಬದಲಾಗಿವೆ')}</h2><p class="sm mut">${L('Please read and accept them to go on.', 'ಮುಂದುವರಿಯಲು ಓದಿ ಒಪ್ಪಿಕೊಳ್ಳಿ.')}</p>${consent()}${btn('consentOk', L('Accept and go on', 'ಒಪ್ಪಿ ಮುಂದುವರಿಯಿರಿ'), 'f')}${btn('logout', L('Log out', 'ಲಾಗ್ ಔಟ್'), 's f')}</div></div>`;
 A.consentOk = async () => { if (await run('setConsent', { ok: !!F('ok'), train: !!F('train') })) { ui.sheet = null; render(); } };
 
@@ -222,7 +226,7 @@ function vJoin() {
 A.jsN = () => { const n = ui.js || 1; if (n === 1 && !F('jname').trim()) return toast(errText({ key: 'needName' }), 1); if (n === 1 && !/^\d{4}$/.test(F('ja'))) return toast(errText({ key: 'needAadhaar' }), 1); if (n === 2 && !F('dlno').trim()) return toast(errText({ key: 'needNo' }), 1); if (n === 3 && F('own', '1') === '1' && !F('vp').trim()) return toast(errText({ key: 'badPlate' }), 1); ui.js = n + 1; scrollTo(0, 0); render(); };
 A.jsB = () => { ui.js--; scrollTo(0, 0); render(); };
 A.own = el => { ui.f.own = el.dataset.v; render(); };
-A.fill = () => { const n = 1000 + Math.floor(Math.random() * 8999), d = x => Core.dateStr(Date.now() + x * Core.DAY); Object.assign(ui.f, { jname: F('jname') || 'Sample Driver ' + n, ja: String(n), vp: 'KA-14-ZY-' + n, vm: 'Bajaj RE CNG' }); ['dl', 'badge'].concat(Core.DOCS.vehicle).forEach((k, i) => { ui.f[k + 'no'] = k.toUpperCase() + '-SMPL-' + (n + i); ui.f[k + 'exp'] = d(200 + i * 60); }); ui.js = 5; render(); };
+A.fill = () => { const own = F('own', '1') === '1', n = 1000 + Math.floor(Math.random() * 8999), d = x => Core.dateStr(Date.now() + x * Core.DAY); Object.assign(ui.f, { jname: F('jname') || 'Sample Driver ' + n, ja: String(n), vp: 'KA-14-ZY-' + n, vm: 'Bajaj RE CNG' }); ['dl', 'badge'].concat(Core.DOCS.vehicle).forEach((k, i) => { ui.f[k + 'no'] = k.toUpperCase() + '-SMPL-' + (n + i); ui.f[k + 'exp'] = d(200 + i * 60); }); ui.js = own ? 5 : 4; render(); };
 FILE.jphoto = async f => { ui.f.jphoto = await shrink(f, 160); render(); };
 FILE.doc = async (f, el) => { ui.f[el.dataset.k + 'file'] = await shrink(f, 300); render(); };
 A.join = async () => {

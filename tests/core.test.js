@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test'), assert = require('node:assert/strict'), Core = require('../public/core.js'), seed = require('../public/seed.js');
 const P = { role: 'passenger', id: 'P-0001' }, D1 = { role: 'driver', id: 'D-0001' }, RAVI = { role: 'driver', id: 'D-0002' }, O = { role: 'officer', id: 'SMG-TP-101' }, AD = { role: 'admin', id: 'SMG-TA-001' }, NOW = Date.now();
-const make = at => { const s = seed(NOW); if (at) Core.apply(s, { role: 'public' }, 'demoClock', { at }, { now: NOW }); return s; };
+const make = at => { const s = seed(NOW); if (at) Core.apply(s, O, 'demoClock', { at }, { now: NOW }); return s; };
 const act = (s, a, t, p) => Core.apply(s, a, t, p, { now: NOW }), fails = (key, f) => assert.throws(f, e => e.key === key);
 const KSR = { to: [13.92892, 75.56818], toName: 'KSRTC Bus Stand' };
 
@@ -168,9 +168,16 @@ test('all 8 driver/vehicle documents can be uploaded and driver profile photo up
   assert.equal(s.vehicles.find(v => v.id === ravi.vehicleId).docs.puc.status, 'pending');
   act(s, RAVI, 'updateProfile', { name: 'Ravi K', standId: 'pes', lang: 'hi', photo: 'data:image/jpeg;base64,/9j/4AAQ' });
   assert.equal(ravi.name, 'Ravi K');
+  assert.equal(ravi.kn, '');
   assert.equal(ravi.standId, 'pes');
   assert.equal(ravi.lang, 'hi');
   assert.equal(ravi.photoStatus, 'pending');
+  assert.equal(ravi.pendingPhoto, 'data:image/jpeg;base64,/9j/4AAQ');
+  assert.equal(Core.lookup(s, ravi.tuid, NOW).card.photo, null);
+  fails('forbidden', () => act(s, RAVI, 'decidePhoto', { id: 'D-0002', ok: true }));
+  act(s, O, 'decidePhoto', { id: 'D-0002', ok: true });
+  assert.equal(ravi.photoStatus, 'approved');
+  assert.equal(ravi.pendingPhoto, null);
   assert.equal(Core.lookup(s, ravi.tuid, NOW).card.photo, 'data:image/jpeg;base64,/9j/4AAQ');
 });
 
@@ -313,4 +320,29 @@ test('passenger demo account 5550020001 (Ananya) logs in cleanly and loads dashb
   assert.ok(Array.isArray(v.cards) && v.cards.length > 0);
   assert.ok(Array.isArray(v.trips));
   assert.ok(Array.isArray(v.cases));
+});
+
+test('security and integrity guards: demo RBAC, duplicate pay/rate/refund, permit lang, rental collision', () => {
+  const s = make('15:00');
+  fails('forbidden', () => act(s, { role: 'public' }, 'demoClock', { at: '23:30' }));
+  fails('forbidden', () => act(s, { role: 'public' }, 'demoDriver', { id: 'TR-00001' }));
+  const { id } = act(s, P, 'book', { standId: 'rly', driverId: 'D-0001', ...KSR });
+  ['accept', 'move', 'arrive'].forEach(st => act(s, D1, 'tripStep', { id, do: st }));
+  act(s, D1, 'tripStep', { id, do: 'start', otp: s.trips.find(x => x.id === id).otp });
+  act(s, D1, 'tripStep', { id, do: 'end' });
+  act(s, P, 'payTrip', { id, how: 'upi' });
+  fails('tooLate', () => act(s, P, 'payTrip', { id, how: 'cash' }));
+  act(s, P, 'rateTrip', { id, driver: 5, vehicle: 5, safety: 5, badges: ['polite'] });
+  fails('tooLate', () => act(s, P, 'rateTrip', { id, driver: 1, vehicle: 1, safety: 1 }));
+  act(s, P, 'requestRefund', { id, amount: 25, note: 'Extra ₹25' });
+  fails('already', () => act(s, P, 'requestRefund', { id, amount: 10, note: 'Overwrite attempt' }));
+  act(s, D1, 'settleRefund', { id });
+  fails('already', () => act(s, P, 'requestRefund', { id, amount: 50, note: 'Re-flag attempt' }));
+  // Night permit preserves Hindi and Urdu languages
+  act(s, RAVI, 'contestChallan', { id: 'CH-0053', text: 'Disputed' });
+  const pr = act(s, RAVI, 'applyPermit', { days: 30, lang: 'hi', letter: 'Hindi letter', sign: { how: 'aadhaar' } });
+  assert.equal(s.permits.find(x => x.id === pr.id).lang, 'hi');
+  // Rental approval blocks assigning a vehicle currently held by another driver
+  const rr = act(s, RAVI, 'requestRental', { vehicleId: 'V-0001', fromDate: Core.dateStr(NOW), toDate: Core.dateStr(NOW + Core.DAY) });
+  fails('autoTaken', () => act(s, D1, 'decideRental', { id: rr.id, ok: true }));
 });

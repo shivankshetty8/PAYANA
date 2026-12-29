@@ -171,6 +171,6 @@ Fares, night hours, the challan limit, the home pickup charge and stand capaciti
 | `public/net.js` | Street network used for distance and the route line |
 | `public/map/` | Map pictures for each zoom level |
 | `public/public.js`, `settings.js`, `rider.js`, `police.js`, `app.js` | Screens |
-| `tests/core.test.js` | 38 checks on the rules. Run `node --test` |
+| `tests/core.test.js` | 39 checks on the rules. Run `node --test` |
 
 The map and street network were redrawn from OpenStreetMap, © OpenStreetMap contributors (ODbL). Small lanes may be missing or slightly off. Leaflet, qrcode-generator, jsQR and jsPDF are open-source libraries. Fonts are Inter and Noto Sans Kannada, Devanagari and Arabic (OFL).

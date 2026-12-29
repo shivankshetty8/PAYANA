@@ -1,4 +1,4 @@
-/* SariSavari. Same family as DraftIt: white pages, navy side menu and bars, big bold type, large touch targets.
+/* Payana. White pages, navy side menu and bars, big bold type, large touch targets.
    Sizes are in rem, so the Text size setting scales everything. Colours are variables, so light and dark share one file. */
 @font-face{font-family:Inter;src:url(fonts/inter.woff2) format('woff2');font-weight:100 900;font-display:swap}
 @font-face{font-family:'Noto Sans Kannada';src:url(fonts/kannada.woff2) format('woff2');font-weight:100 900;font-display:swap;unicode-range:U+0C80-0CFF,U+0964-0965,U+200C-200D,U+25CC}

@@ -375,16 +375,16 @@ const ACT = {
     const L = lookup(s, seen, now), c = openCase(s, { kind: 'mismatch', tripId: t.id, passengerId: a.id, driverId: t.driverId, plate: t.expect.plate, standId: t.standId, text: 'Booked ' + t.expect.code + ' (' + t.expect.plate + '), but the auto showed ' + seen + (L.card && L.card.plate !== seen ? ' (' + L.card.plate + ')' : ''), seen }, now);
     notify(s, 'police', 'ID mismatch reported: ' + c.id, 'ಐಡಿ ಹೊಂದಾಣಿಕೆ ಇಲ್ಲ: ' + c.id, now, 'cases'); return { ok: false, caseId: c.id };
   }],
-  payTrip: ['passenger', (s, a, p, now) => { const t = by(s.trips, p.id); mine(a, t, 'passengerId'); need(t.status === 'completed', 'tooSoon'); t.pay = { how: p.how === 'cash' ? 'cash' : 'upi', at: now, amount: t.fare.total, ref: 'DEMO' + sha256(t.id + now).slice(0, 8).toUpperCase() }; }],
+  payTrip: ['passenger', (s, a, p, now) => { const t = by(s.trips, p.id); mine(a, t, 'passengerId'); need(t.status === 'completed', 'tooSoon'); need(!t.pay, 'tooLate'); t.pay = { how: p.how === 'cash' ? 'cash' : 'upi', at: now, amount: t.fare.total, ref: 'DEMO' + sha256(t.id + now).slice(0, 8).toUpperCase() }; }],
   rateTrip: ['passenger', (s, a, p) => {
-    const t = by(s.trips, p.id); mine(a, t, 'passengerId'); need(t.status === 'completed', 'tooSoon');
+    const t = by(s.trips, p.id); mine(a, t, 'passengerId'); need(t.status === 'completed', 'tooSoon'); need(!t.rating, 'tooLate');
     const d = by(s.drivers, t.driverId); need(d && d.uid, 'uidOnlyRating');
     const c = x => Math.min(5, Math.max(1, Math.round(+x || 5)));
     const badges = Array.isArray(p.badges) ? [...new Set(p.badges.filter(b => BADGES.includes(b)))] : [];
     t.rating = { driver: c(p.driver), vehicle: c(p.vehicle), safety: c(p.safety), badges };
   }],
   requestRefund: ['passenger', (s, a, p, now) => {
-    const t = by(s.trips, p.id); mine(a, t, 'passengerId'); need(t.status === 'completed', 'tooSoon');
+    const t = by(s.trips, p.id); mine(a, t, 'passengerId'); need(t.status === 'completed', 'tooSoon'); need(!t.refund, 'already');
     const amount = Math.round(+p.amount); need(isFinite(amount) && amount > 0 && amount <= 5000, 'bad');
     t.refund = { amount, proof: clip(p.proof, 250000) || null, note: clip(p.note, 240).trim(), status: 'pending', at: now, settledAt: null };
     notify(s, t.driverId, `Overcharge refund requested (${t.id}): ₹${amount}. Please refund to clear flag.`, `ಹೆಚ್ಚುವರಿ ದರ ಮರುಪಾವತಿ ಕೋರಿಕೆ (${t.id}): ₹${amount}.`, now, 'dhome', { refund: true, tripId: t.id });
@@ -476,13 +476,23 @@ const ACT = {
   submitDoc: ['driver', (s, a, p, now) => { const d = by(s.drivers, a.id), v = vehOf(s, d), veh = DOCS.vehicle.includes(p.k); need(veh || DOCS.driver.includes(p.k), 'bad'); need(!veh || (v && (v.ownerId === d.id || d.vehicleId === v.id)), 'notYours'); const o = veh ? v.docs : d.docs, old = o[p.k]; o[p.k] = Object.assign(cleanDoc(p), { prev: old ? { no: old.no, exp: old.exp } : null, sent: now }); notify(s, 'police', 'Document to check: ' + d.name + ' (' + p.k.toUpperCase() + ')', 'ಪರಿಶೀಲಿಸಬೇಕಾದ ದಾಖಲೆ: ' + d.name + ' (' + p.k.toUpperCase() + ')', now, 'docs'); }],
   updateProfile: ['driver', (s, a, p, now) => {
     const d = by(s.drivers, a.id); need(d, 'bad');
-    if (p.name != null) { need(clip(p.name).trim(), 'needName'); d.name = clip(p.name, 60).trim(); }
+    if (p.name != null) {
+      const nextName = clip(p.name, 60).trim(); need(nextName, 'needName');
+      if (nextName !== d.name) { d.name = nextName; d.kn = ''; }
+    }
     if (p.standId && by(s.stands, p.standId)) d.standId = p.standId;
     if (p.lang && ['en', 'kn', 'hi', 'ur'].includes(p.lang)) d.lang = p.lang;
-    if (p.photo) { need(/^data:image\//.test(p.photo), 'bad'); d.photo = clip(p.photo, 200000); d.photoStatus = 'pending'; }
+    if (p.photo) { need(/^data:image\//.test(p.photo), 'bad'); d.pendingPhoto = clip(p.photo, 200000); d.photoStatus = 'pending'; }
     d.profileUpdatedAt = now;
-    notify(s, 'police', 'Driver profile updated: ' + d.name, 'ಚಾಲಕರ ಪ್ರೊಫೈಲ್ ನವೀಕರಿಸಲಾಗಿದೆ: ' + d.name, now, 'drivers');
-    return { ok: true };
+    notify(s, 'police', 'Driver profile updated: ' + d.name + (p.photo ? ' (photo pending review)' : ''), 'ಚಾಲಕರ ಪ್ರೊಫೈಲ್ ನವೀಕರಿಸಲಾಗಿದೆ: ' + d.name, now, 'drivers');
+    return { ok: true, photoStatus: d.photoStatus || null };
+  }],
+  decidePhoto: ['police', (s, a, p, now) => {
+    const d = by(s.drivers, p.id); need(d && d.pendingPhoto && d.photoStatus === 'pending', 'tooLate');
+    if (p.ok) { d.photo = d.pendingPhoto; d.photoStatus = 'approved'; } else { d.photoStatus = 'rejected'; }
+    d.pendingPhoto = null;
+    notify(s, d.id, p.ok ? 'Profile photo approved and live on your QR card.' : 'Profile photo rejected. Please upload a clear photo.', p.ok ? 'ಪ್ರೊಫೈಲ್ ಫೋಟೋ ಅನುಮೋದನೆಯಾಗಿದೆ.' : 'ಪ್ರೊಫೈಲ್ ಫೋಟೋ ತಿರಸ್ಕೃತವಾಗಿದೆ.', now, 'dhome');
+    return { ok: true, photoStatus: d.photoStatus };
   }],
   rentAuto: ['driver', (s, a, p, now) => { const d = by(s.drivers, a.id); need(d.status === 'approved', 'why_notApproved'); need(!d.uid, 'hasUid'); const q = String(p.plate || '').toUpperCase().replace(/^.*#V-/, '').replace(/\W/g, ''), v = s.vehicles.find(x => x.plate.replace(/\W/g, '') === q || x.code.replace(/\W/g, '') === q); need(v, 'noSuchAuto'); need(v.status === 'approved', 'why_docs'); need(!s.drivers.some(x => x.id !== d.id && x.vehicleId === v.id), 'autoTaken'); need(!busy(s, d), 'why_busy'); setAuto(s, d, v.id, now); return { tuid: d.tuid }; }],
   returnAuto: ['driver', (s, a, p, now) => { const d = by(s.drivers, a.id); need(!d.uid, 'hasUid'); need(!busy(s, d), 'why_busy'); setAuto(s, d, null, now); }],
@@ -501,18 +511,22 @@ const ACT = {
     notify(s, owner.id, `Rental approval request (${req.id}): ${d.name} (${req.tuid}) requests ${v.plate} from ${fd} to ${td} (${days} days).`, `ಬಾಡಿಗೆ ಅನುಮತಿ ಕೋರಿಕೆ (${req.id}): ${d.kn || d.name} ಅವರು ${v.plate} (${fd} - ${td}) ಕೇಳಿದ್ದಾರೆ.`, now, 'dhome', { rental: true, requestId: req.id });
     return { id: req.id, status: req.status, ownerId: owner.id, tuid: req.tuid };
   }],
-  decideRental: ['driver', (s, a, p, now) => {
+  decideRental: ['driver', (s, a, p, now, real) => {
     const req = by(s.rentalRequests || [], p.id); need(req, 'bad'); need(req.ownerId === a.id, 'notYours'); need(req.status === 'pending_owner', 'tooLate');
     const owner = by(s.drivers, a.id), drv = by(s.drivers, req.driverId), ownerName = owner ? owner.name : req.ownerId;
     if (p.ok) {
+      if (drv && drv.vehicleId !== req.vehicleId) {
+        need(!busy(s, drv), 'why_busy');
+        need(!s.drivers.some(x => x.id !== drv.id && x.vehicleId === req.vehicleId), 'autoTaken');
+        setAuto(s, drv, req.vehicleId, now); req.tuid = drv.tuid;
+      }
       req.ownerApprovedAt = now;
       req.policeNotifiedAt = now;
-      if (drv && drv.vehicleId !== req.vehicleId && !busy(s, drv)) { setAuto(s, drv, req.vehicleId, now); req.tuid = drv.tuid; }
       req.status = 'police_notified';
       const drvName = drv ? drv.name : req.driverId, drvKn = drv ? (drv.kn || drv.name) : req.driverId;
       notify(s, 'police', `TUID Rental Notice (${req.id}): ${drvName} (${req.tuid}) operating ${req.plate} from ${req.fromDate} to ${req.toDate} (${req.days} days). Approved by owner ${ownerName} — Traffic Police notified automatically.`, `ಟಿಯುಐಡಿ ಬಾಡಿಗೆ ಸೂಚನೆ (${req.id}): ${drvKn} (${req.tuid}), ${req.plate} (${req.fromDate} - ${req.toDate}). ಮಾಲೀಕ ${ownerName} ಒಪ್ಪಿದ್ದಾರೆ — ಪೊಲೀಸರಿಗೆ ತಾನಾಗಿ ತಿಳಿಸಲಾಗಿದೆ.`, now, 'drivers', { rental: true, autoNotified: true, requestId: req.id, driverId: req.driverId, ownerId: req.ownerId, plate: req.plate });
       if (drv) notify(s, drv.id, `Approved by Owner • Police Notified Automatically (${req.id}): ${req.plate} (${req.fromDate} to ${req.toDate}). You are cleared to go on duty.`, `ಮಾಲೀಕರು ಒಪ್ಪಿದ್ದಾರೆ • ಪೊಲೀಸರಿಗೆ ತಾನಾಗಿ ತಿಳಿಸಲಾಗಿದೆ (${req.id}): ${req.plate} (${req.fromDate} - ${req.toDate}). ಕರ್ತವ್ಯ ಆರಂಭಿಸಬಹುದು.`, now, 'dhome', { rental: true, autoNotified: true, requestId: req.id });
-      audit(s, { role: 'system', id: 'rental-auto-notice' }, 'rentalPoliceNotified', req.id, `${drvName} (${req.tuid}) / ${req.plate} / ${req.fromDate} to ${req.toDate} (approved by ${ownerName})`, now);
+      audit(s, { role: 'system', id: 'rental-auto-notice' }, 'rentalPoliceNotified', req.id, `${drvName} (${req.tuid}) / ${req.plate} / ${req.fromDate} to ${req.toDate} (approved by ${ownerName})`, real);
     } else {
       req.status = 'owner_rejected'; req.note = clip(p.note, 200);
       if (drv) notify(s, drv.id, `Owner rejected rental (${req.id}): ${req.plate}${req.note ? ' — ' + req.note : ''}.`, `ಮಾಲೀಕರು ಬಾಡಿಗೆ ತಿರಸ್ಕರಿಸಿದ್ದಾರೆ (${req.id}): ${req.plate}.`, now, 'dhome', { rental: true, requestId: req.id });
@@ -522,7 +536,7 @@ const ACT = {
   applyPermit: ['driver', (s, a, p, now) => {
     const d = by(s.drivers, a.id); need(d.status === 'approved', 'why_notApproved'); need(d.vehicleId, 'why_noAuto'); need(p.sign, 'needSign'); need(!s.permits.some(x => x.driverId === d.id && x.status === 'pending'), 'permitWaiting');
     const days = Math.min(90, Math.max(1, +p.days || 30)), from = dateStr(now), chk = permitCheck(s, d, now);
-    const x = { id: nid(s, 'NP'), driverId: d.id, vehicleId: d.vehicleId, at: now, from, to: dateStr(now + (days - 1) * DAY), hours: s.settings.fare.nightStart + ' - ' + s.settings.fare.nightEnd, area: clip(p.area, 80), reason: clip(p.reason, 300), letter: clip(p.letter, 1500), lang: p.lang === 'kn' ? 'kn' : 'en', sign: { how: p.sign.how === 'aadhaar' ? 'aadhaar' : 'draw', img: clip(p.sign.img, 40000) || null, at: now }, renew: p.renew || null, status: 'pending', verdict: chk.verdict };
+    const x = { id: nid(s, 'NP'), driverId: d.id, vehicleId: d.vehicleId, at: now, from, to: dateStr(now + (days - 1) * DAY), hours: s.settings.fare.nightStart + ' - ' + s.settings.fare.nightEnd, area: clip(p.area, 80), reason: clip(p.reason, 300), letter: clip(p.letter, 4000), lang: ['en', 'kn', 'hi', 'ur'].includes(p.lang) ? p.lang : 'en', sign: { how: p.sign.how === 'aadhaar' ? 'aadhaar' : 'draw', img: clip(p.sign.img, 40000) || null, at: now }, renew: p.renew || null, status: 'pending', verdict: chk.verdict };
     x.no = 'NP-' + from.slice(0, 4) + '-' + x.id.slice(3); if (chk.verdict === 'blocked') { x.status = 'rejected'; x.auto = true; x.note = chk.list.filter(c => c.st === 'bad').map(c => c.k).join(','); x.decidedAt = now; } else notify(s, 'police', 'Night permit request: ' + d.name, 'ರಾತ್ರಿ ಪರವಾನಗಿ ಅರ್ಜಿ: ' + d.name, now, 'permits');
     s.permits.unshift(x); return { id: x.id, status: x.status };
   }],
@@ -598,8 +612,8 @@ const ACT = {
   readNotes: ['passenger,driver,police', (s, a) => { s.notes.forEach(n => { if (n.to === a.id || (n.to === 'police' && isPolice(a))) (n.read = n.read || []).includes(a.id) || n.read.push(a.id); }); }],
 
   /* demo helpers, switched off with settings.demo = false */
-  demoClock: ['any', (s, a, p, now, real) => { need(s.settings.demo, 'forbidden'); s.demo.clock = /^\d\d:\d\d$/.test(p.at || '') ? p.at : null; s.demo.setAt = s.demo.clock ? real : null; }],
-  demoDriver: ['any', (s, a, p, now) => { need(s.settings.demo, 'forbidden'); const t = by(s.trips, p.id); if (!t) return; const n = { requested: 'accepted', accepted: 'arriving', arriving: 'arrived', arrived: 'riding', riding: 'completed' }[t.status]; if (!n) return; if (p.stall) { t.stalled = true; if (t.status === 'requested') step(t, 'accepted', now); return; } step(t, n, now); if (n === 'completed') { t.receipt = 'SR-' + t.id.slice(3); const d = by(s.drivers, t.driverId); if (d) d.queued = now; } }]
+  demoClock: ['passenger,driver,police', (s, a, p, now, real) => { need(s.settings.demo, 'forbidden'); s.demo.clock = /^\d\d:\d\d$/.test(p.at || '') ? p.at : null; s.demo.setAt = s.demo.clock ? real : null; }],
+  demoDriver: ['passenger,police', (s, a, p, now) => { need(s.settings.demo, 'forbidden'); const t = by(s.trips, p.id); if (!t) return; if (a.role === 'passenger') mine(a, t, 'passengerId'); const n = { requested: 'accepted', accepted: 'arriving', arriving: 'arrived', arrived: 'riding', riding: 'completed' }[t.status]; if (!n) return; if (p.stall) { t.stalled = true; if (t.status === 'requested') step(t, 'accepted', now); return; } step(t, n, now); if (n === 'completed') { t.receipt = 'SR-' + t.id.slice(3); const d = by(s.drivers, t.driverId); if (d) d.queued = now; } }]
 };
 const QUIET = ['readNotes', 'demoDriver', 'demoClock', 'setWomen', 'setTrain', 'setName', 'updateGps', 'reportPolice'];
 function allowed(role, spec) { return spec === 'any' || spec.split(',').some(r => r === role || (r === 'police' && (role === 'officer' || role === 'admin'))); }

@@ -33,7 +33,7 @@ if (DEMO && !(S.passengers || []).some(p => p.phone === '5550020001')) {
   S.passengers.unshift({ id: 'P-0001', name: 'Ananya', kn: 'ಅನನ್ಯ', phone: '5550020001', women: true, at: Date.now() - 40 * Core.DAY, consentAt: Date.now() - 40 * Core.DAY, terms: Core.TERMS, train: true });
 }
 let timer = null;
-function write() { fs.writeFileSync(FILE + '.tmp', seal(S), { mode: 0o600 }); fs.renameSync(FILE + '.tmp', FILE); }
+function write() { if (timer) { clearTimeout(timer); timer = null; } fs.writeFileSync(FILE + '.tmp', seal(S), { mode: 0o600 }); fs.renameSync(FILE + '.tmp', FILE); }
 function save() { clearTimeout(timer); timer = setTimeout(write, 300); }
 function backup() { const b = path.join(DIR, 'backups'); fs.mkdirSync(b, { recursive: true }); fs.writeFileSync(path.join(b, 'state-' + new Date().toISOString().slice(0, 13).replace(/\D/g, '') + '.enc'), seal(S), { mode: 0o600 }); fs.readdirSync(b).sort().slice(0, -48).forEach(f => fs.unlinkSync(path.join(b, f))); }
 /* retention: personal links on old finished rides are dropped after the set number of days */
@@ -41,9 +41,13 @@ function retain() { Core.retain(S, Date.now()); save(); }
 backup(); retain(); setInterval(() => { backup(); retain(); const now = Date.now(); for (const [k, v] of sessions) if (v.till < now) sessions.delete(k); for (const [k, v] of otps) if (v.till < now) otps.delete(k); for (const [k, a] of hits) { const f = a.filter(t => now - t < 6e4); f.length ? hits.set(k, f) : hits.delete(k); } }, 36e5).unref();
 
 /* ---- sessions and one-time codes ---- */
-const sessions = new Map(), otps = new Map(), hits = new Map(), live = new Set();
+const sessions = new Map(), otps = new Map(), hits = new Map(), live = new Set(), liveByIp = new Map();
 const h = s => crypto.createHash('sha256').update(String(s)).digest('hex');
-function limit(key, max, ms) { const n = Date.now(), a = (hits.get(key) || []).filter(t => n - t < ms); a.push(n); hits.set(key, a); if (a.length > max) throw { key: 'slow', code: 429 }; }
+function limit(key, max, ms) {
+  const n = Date.now();
+  if (hits.size > 5000) { for (const [k, a] of hits) { const f = a.filter(t => n - t < 6e4); f.length ? hits.set(k, f) : hits.delete(k); } }
+  const a = (hits.get(key) || []).filter(t => n - t < ms); a.push(n); hits.set(key, a); if (a.length > max) throw { key: 'slow', code: 429 };
+}
 function session(actor) { const t = crypto.randomBytes(24).toString('base64url'); sessions.set(h(t), { actor, till: Date.now() + (actor.role === 'officer' || actor.role === 'admin' ? 10 : 24 * 7) * 36e5 }); return t; }
 function who(req) { const m = /^Bearer (.+)$/.exec(req.headers.authorization || ''), s = m && sessions.get(h(m[1])); if (m && (!s || s.till < Date.now())) throw { key: 'net', code: 401 }; return s ? s.actor : { role: 'public' }; }
 /* SMS provider hook: set SMS_PROVIDER_URL & SMS_API_KEY in .env for live SMS; otherwise demo shows OTP on screen. */
@@ -175,23 +179,35 @@ async function geocodePlace(b) {
 const body = req => new Promise((ok, no) => { let b = ''; req.on('data', d => { b += d; if (b.length > 1.5e6) { req.destroy(); no({ key: 'bad', code: 413 }); } }); req.on('end', () => { try { ok(b ? JSON.parse(b) : {}); } catch (e) { no({ key: 'bad' }); } }); });
 const send = (res, code, o) => { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(o)); };
 const tell = () => live.forEach(r => r.write('data: ' + S.rev + '\n\n'));
-const OPEN = ['complain', 'demoClock', 'demoDriver'];
+const OPEN = ['complain'];
 
 async function api(req, res, url) {
   const p = url.pathname.replace(/^\/api\//, ''), ip = req.headers['true-client-ip'] || (req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.socket.remoteAddress;
   if (p === 'ping') return send(res, 200, { sari: true, ai: !!GEMINI_KEY, maps: !!MAPS_KEY, sms: !!(SMS_URL && SMS_KEY) });
-  if (p === 'events') { res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive' }); res.write('retry: 2000\n\n'); live.add(res); req.on('close', () => live.delete(res)); return; }
-  if (p === 'state') return send(res, 200, Core.view(S, who(req)));
-  if (p === 'lookup') { limit('look' + ip, 120, 6e4); return send(res, 200, Core.lookup(S, url.searchParams.get('c'), Core.clock(S, Date.now()))); }
-  if (p === 'track') { limit('trk' + ip, 30, 6e4); return send(res, 200, Core.track(S, url.searchParams.get('id')) || {}); }
+  if (p === 'events') {
+    const cnt = liveByIp.get(ip) || 0; if (cnt >= 10) return send(res, 429, { error: 'slow' });
+    liveByIp.set(ip, cnt + 1);
+    res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive' });
+    res.write('retry: 2000\n\n'); live.add(res);
+    const hb = setInterval(() => { try { res.write(': ping\n\n'); } catch (e) { } }, 25e3); hb.unref();
+    req.on('close', () => { clearInterval(hb); live.delete(res); const c = (liveByIp.get(ip) || 1) - 1; c > 0 ? liveByIp.set(ip, c) : liveByIp.delete(ip); });
+    return;
+  }
+  if (p === 'state') { limit('st|' + ip, 300, 6e4); return send(res, 200, Core.view(S, who(req))); }
+  if (p === 'lookup') { limit('look|' + ip, 120, 6e4); return send(res, 200, Core.lookup(S, url.searchParams.get('c'), Core.clock(S, Date.now()))); }
+  if (p === 'track') { limit('trk|' + ip, 30, 6e4); return send(res, 200, Core.track(S, url.searchParams.get('id')) || {}); }
   if (req.method !== 'POST') return send(res, 404, { error: 'bad' });
   const b = await body(req);
   if (p === 'otp') {
-    limit('otp' + ip, 20, 6e4); limit('otp' + b.role + b.id, 5, 6e4); const x = Core.login(S, b.role, b.id), c = String(crypto.randomInt(100000, 1000000));
-    otps.set(b.role + '|' + b.id, { c: h(c), actor: x.actor, till: Date.now() + 3e5, n: 0, dpdpAt: b.dpdp ? Date.now() : null, dpdpVer: b.dpdp ? Core.TERMS : null }); await sendSms(x.phone, 'Payana code: ' + c); return send(res, 200, { to: '••••• •' + String(x.phone).slice(-4), demo: DEMO ? c : undefined });
+    if (!b.dpdp) throw { key: 'needConsent', code: 400 };
+    const normId = b.role === 'police' ? String(b.id || '').trim().toUpperCase() : String(b.id || '').trim();
+    limit('otp|' + ip, 20, 6e4); limit('otp|' + b.role + '|' + normId, 5, 6e4);
+    const x = Core.login(S, b.role, normId), c = String(crypto.randomInt(100000, 1000000));
+    otps.set(b.role + '|' + normId, { c: h(c), actor: x.actor, till: Date.now() + 3e5, n: 0, dpdpAt: Date.now(), dpdpVer: Core.TERMS }); await sendSms(x.phone, 'Payana code: ' + c); return send(res, 200, { to: '••••• •' + String(x.phone).slice(-4), demo: DEMO ? c : undefined });
   }
   if (p === 'verify') {
-    const k = b.role + '|' + b.id, o = otps.get(k); if (!o || o.till < Date.now() || o.n >= 5) { otps.delete(k); throw { key: 'slow' }; }
+    const normId = b.role === 'police' ? String(b.id || '').trim().toUpperCase() : String(b.id || '').trim();
+    const k = b.role + '|' + normId, o = otps.get(k); if (!o || o.till < Date.now() || o.n >= 5) { otps.delete(k); throw { key: 'slow' }; }
     if (!crypto.timingSafeEqual(Buffer.from(o.c), Buffer.from(h(String(b.code).trim())))) { o.n++; throw { key: 'badCode' }; } otps.delete(k);
     if (o.dpdpAt) {
       if (o.actor.role === 'passenger') { const u = S.passengers.find(x => x.id === o.actor.id); if (u) { u.dpdpAt = o.dpdpAt; u.dpdpVer = o.dpdpVer; } }
@@ -200,23 +216,34 @@ async function api(req, res, url) {
     }
     return send(res, 200, { actor: o.actor, token: session(o.actor), dpdpAt: o.dpdpAt, dpdpVer: o.dpdpVer });
   }
-  if (p === 'route') { limit('rt' + ip, 120, 6e4); return send(res, 200, await routeCalc(b || {})); }
-  if (p === 'geocode') { limit('gc' + ip, 60, 6e4); return send(res, 200, await geocodePlace(b || {})); }
+  if (p === 'route') { limit('rt|' + ip, 120, 6e4); return send(res, 200, await routeCalc(b || {})); }
+  if (p === 'geocode') { limit('gc|' + ip, 60, 6e4); return send(res, 200, await geocodePlace(b || {})); }
   if (p === 'ai-draft') {
     const a = who(req); if (!['driver', 'officer', 'admin'].includes(a.role)) throw { key: 'forbidden', code: 403 };
-    limit('ai' + ip, 30, 6e4);
+    limit('ai|' + ip, 30, 6e4);
     const out = await aiDraftLetter(b || {});
     return send(res, 200, out);
   }
   if (p === 'act') {
-    const a = who(req); limit('act' + ip, 240, 6e4); if (a.role === 'public' && !OPEN.includes(b.type)) throw { key: 'forbidden', code: 403 }; if (a.role === 'public') limit('pub' + ip, 40, 6e4);
-    const next = structuredClone(S), out = Core.apply(next, a, b.type, b.p, { now: Date.now() }); S = next; save();
+    const a = who(req); limit('act|' + ip, 240, 6e4); if (a.role === 'public' && !OPEN.includes(b.type)) throw { key: 'forbidden', code: 403 }; if (a.role === 'public') limit('pub|' + ip, 40, 6e4);
+    const payload = b.p && typeof b.p === 'object' ? Object.assign({}, b.p) : {};
+    if (b.type === 'book' || b.type === 'counterBook') {
+      delete payload.kmOverride; delete payload.homeKmOverride; delete payload.pathOverride; delete payload.durationMin;
+      if (MAPS_KEY) {
+        const st = Core.by(S.stands, payload.standId);
+        const fromPt = payload.home && isFinite(payload.home[0]) ? payload.home : (st ? [st.lat, st.lon] : null);
+        if (fromPt && Array.isArray(payload.to) && payload.to.length === 2) {
+          try { const rt = await routeCalc({ from: fromPt, to: payload.to }); payload.kmOverride = rt.km; payload.pathOverride = rt.path; payload.durationMin = rt.durationMin; } catch (e) { }
+        }
+      }
+    }
+    const next = structuredClone(S), out = Core.apply(next, a, b.type, payload, { now: Date.now() }); S = next; save();
     if (String(b.type).startsWith('register')) { out.actor = { role: out.role, id: out.id }; out.token = session(out.actor); }
     if (b.type === 'eraseMe') { for (const [k, s] of sessions) if (s.actor.id === a.id) sessions.delete(k); setTimeout(() => { write(); }, 0); }
     if (b.type === 'saveUser') for (const [k, s] of sessions) { const u = S.users.find(x => x.id === s.actor.id); if (u && !u.active) sessions.delete(k); }
     send(res, 200, out); return tell();
   }
-  if (p === 'reset') { if (!DEMO) throw { key: 'forbidden', code: 403 }; S = seed(Date.now()); sessions.clear(); save(); send(res, 200, {}); return tell(); }
+  if (p === 'reset') { if (!DEMO) throw { key: 'forbidden', code: 403 }; limit('rst|' + ip, 5, 6e4); S = seed(Date.now()); sessions.clear(); save(); send(res, 200, {}); return tell(); }
   send(res, 404, { error: 'bad' });
 }
 const TYPE = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.webp': 'image/webp', '.png': 'image/png', '.woff2': 'font/woff2', '.json': 'application/json' };
@@ -225,7 +252,8 @@ http.createServer(async (req, res) => {
   res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
   try {
     const url = new URL(req.url, 'http://x'); if (url.pathname.startsWith('/api/')) return await api(req, res, url);
-    const f = path.normalize(path.join(PUB, url.pathname === '/' ? 'index.html' : decodeURIComponent(url.pathname))); if (!f.startsWith(PUB + path.sep) || !fs.existsSync(f) || !fs.statSync(f).isFile()) { res.writeHead(404); return res.end('Not found'); }
+    let dec; try { dec = decodeURIComponent(url.pathname); } catch (e) { res.writeHead(400); return res.end('Bad request'); }
+    const f = path.normalize(path.join(PUB, url.pathname === '/' ? 'index.html' : dec)); if (!f.startsWith(PUB + path.sep) || !fs.existsSync(f) || !fs.statSync(f).isFile()) { res.writeHead(404); return res.end('Not found'); }
     res.writeHead(200, { 'Content-Type': TYPE[path.extname(f)] || 'application/octet-stream', 'Cache-Control': /\.(webp|woff2)$/.test(f) ? 'public, max-age=86400' : 'no-cache' }); fs.createReadStream(f).pipe(res);
   } catch (e) { if (!e.key) console.error(e); if (!res.headersSent) send(res, e.code >= 400 ? e.code : 400, { error: e.key || 'bad' }); }
 }).listen(PORT, () => console.log('Payana is running: http://localhost:' + PORT + (DEMO ? '  (demo mode: login codes show on screen)' : '')));

@@ -39,11 +39,11 @@ A.clock = el => run('demoClock', { at: el.dataset.v }); A.autoDrv = el => { ui.a
 A.reset = async () => { if (!ui.sureR) { ui.sureR = 1; return render(); } ui.sureR = 0; ui.f = {}; ui.done = null; await Store.reset(); ui.tut = null; go('login'); toast(L('Sample data is fresh again.', 'ಮಾದರಿ ಡೇಟಾ ಹೊಸದಾಗಿದೆ.')); };
 const as = async (role, id, v, sub) => { try { await quick(role, id); ui.f = {}; ui.ins = null; ui.tut = null; ui.done = null; ui.hist = []; go(v, sub); return true; } catch (e) { toast(errText(e), 1); } };
 const setClock = async at => { if ((Store.V.demo.clock || '') !== (at || '')) await run('demoClock', { at }); };
-A.gBook = async () => { await setClock('15:00'); if (await as('passenger', '5550020001', 'ride', 'book')) { ui.done = null; ui.auto = true; Object.assign(ui.f, { bs: 'rly', bd: 's6' }); render(); } };
+A.gBook = async () => { if (await as('passenger', '5550020001', 'ride', 'book')) { await setClock('15:00'); ui.done = null; ui.auto = true; Object.assign(ui.f, { bs: 'rly', bd: 's6' }); render(); } };
 A.gCharge = async () => { if (await as('passenger', '5550020001', 'ride', 'book')) { const t = Store.V.trips.find(x => x.status === 'completed'); if (!liveTrip() && t) ui.done = t.id; render(); } };
 A.gBlock = async () => as('driver', '5550010002', 'drive', 'dpermit'); A.gPermit = async () => { if (await as('police', 'SMG-TP-101', 'police', 'permits')) { ui.oid = 'NP-0021'; ui.sheet = Store.V.permits.some(p => p.id === 'NP-0021') ? 'permit' : null; render(); } };
-A.gNight = async () => { await setClock('23:30'); if (await as('police', 'SMG-TP-101', 'police', 'inspect')) insLook('KA-14-ZY-1185'); }; A.gDesk = () => as('police', 'SMG-TA-001', 'police', 'over');
-A.tryStands = () => as('police', 'SMG-TP-101', 'police', 'stands'); A.tryRides = A.gCharge; A.tryInspect = A.gNight; A.tryCases = () => as('police', 'SMG-TP-101', 'police', 'cases'); A.tryDocs = () => as('police', 'SMG-TP-101', 'police', 'docs'); A.tryNight = async () => { await setClock('23:30'); await as('passenger', '5550020001', 'ride', 'book'); }; A.tryFare = async () => { if (Store.actor.role === 'passenger') return tab('pcheck'); await as('passenger', '5550020001', 'ride', 'pcheck'); };
+A.gNight = async () => { if (await as('police', 'SMG-TP-101', 'police', 'inspect')) { await setClock('23:30'); insLook('KA-14-ZY-1185'); } }; A.gDesk = () => as('police', 'SMG-TA-001', 'police', 'over');
+A.tryStands = () => as('police', 'SMG-TP-101', 'police', 'stands'); A.tryRides = A.gCharge; A.tryInspect = A.gNight; A.tryCases = () => as('police', 'SMG-TP-101', 'police', 'cases'); A.tryDocs = () => as('police', 'SMG-TP-101', 'police', 'docs'); A.tryNight = async () => { if (await as('passenger', '5550020001', 'ride', 'book')) await setClock('23:30'); }; A.tryFare = async () => { if (Store.actor.role === 'passenger') return tab('pcheck'); await as('passenger', '5550020001', 'ride', 'pcheck'); };
 
 /* ---------- maps on each screen ---------- */
 function maps() {
@@ -83,8 +83,11 @@ function pickAt(p) { if (ui.pickHome) { ui.f.bh = p; ui.pickHome = 0; const c = 
 
 /* ---------- live GPS tracking for drivers (always on while logged in / on duty, device GPS with demo fallback) ---------- */
 let gpsWatchId = null, lastGpsSent = 0;
-function startGpsWatch() {
+function stopGpsWatch() {
   if (gpsWatchId != null && navigator.geolocation) { try { navigator.geolocation.clearWatch(gpsWatchId); } catch (e) { } gpsWatchId = null; }
+}
+function startGpsWatch() {
+  stopGpsWatch();
   if (Store.actor.role !== 'driver' || !navigator.geolocation) return;
   try {
     gpsWatchId = navigator.geolocation.watchPosition(pos => {
@@ -99,7 +102,7 @@ function startGpsWatch() {
 let ticking = false;
 setInterval(async () => {
   Object.values(Maps.m).forEach(o => { if (o.car && o.div.isConnected) moveCar(o); });
-  if (Store.actor.role === 'driver' && Store.V.me && Store.V.settings.demo && Date.now() - lastGpsSent > 8000) {
+  if (Store.actor.role === 'driver' && Store.V.me && Store.V.settings.demo && (Store.V.me.online || (Store.V.trips || []).some(x => LIVE.includes(x.status))) && Date.now() - lastGpsSent > 15000) {
     const dt = (Store.V.trips || []).find(x => LIVE.includes(x.status)), st = stand(Store.V.me.standId);
     const p = dt && dt.path ? Maps.along(dt.path, Math.min(0.95, ((Date.now() / 1000) % 30) / 30)) : st ? [st.lat + Math.sin(Date.now() / 9000) * 0.0012, st.lon + Math.cos(Date.now() / 9000) * 0.0012] : null;
     if (p) { lastGpsSent = Date.now(); Store.act('updateGps', { lat: p[0], lon: p[1], src: 'sim' }).catch(() => { }); }
@@ -129,7 +132,7 @@ document.addEventListener('input', e => {
   if (el.dataset.f && el.type !== 'checkbox') { ui.f[el.dataset.f] = el.value; if (LIVEIN.includes(el.dataset.f)) { clearTimeout(typeT); typeT = setTimeout(soft, el.dataset.f === 'q' ? 180 : 700); } }
 });
 document.addEventListener('compositionstart', () => { clearTimeout(typeT); });
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && ui.sheet && ui.sheet !== 'consent') A.close(); if (e.key === 'Enter') { const t = e.target; if (t.matches('tr[data-a]')) A[t.dataset.a](t); const m = { chk: 'check', lid: 'otp', lcode: 'verify', ic: 'ins', trk: 'track', tc: 'matchType' }[t.id]; if (m) { e.preventDefault(); A[m](t); } } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && ui.sheet && ui.sheet !== 'consent') A.close(); if (e.key === 'Enter') { const t = e.target; if (t.matches('tr[data-a],li[data-a]')) A[t.dataset.a](t); const m = { chk: 'check', lid: 'otp', lcode: 'verify', ic: 'ins', trk: 'track', tc: 'matchType' }[t.id]; if (m) { e.preventDefault(); A[m](t); } } });
 /* a redraw waits until the finger is lifted, so a tap is never lost */
 let held = false; document.addEventListener('pointerdown', () => { held = true; }, true); ['pointerup', 'pointercancel'].forEach(n => document.addEventListener(n, () => setTimeout(() => { held = false; }, 80), true));
 function soft() { held ? setTimeout(soft, 90) : render(); }
