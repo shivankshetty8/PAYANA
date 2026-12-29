@@ -17,7 +17,7 @@ const http = require('http'), fs = require('fs'), path = require('path'), crypto
 })();
 const Core = require('./public/core.js'), seed = require('./public/seed.js');
 const PORT = process.env.PORT || 3000, DIR = process.env.DATA_DIR || path.join(__dirname, 'data'), DEMO = process.env.DEMO !== '0', PUB = path.join(__dirname, 'public');
-const GEMINI_KEY = process.env.GEMINI_API_KEY || '', SMS_URL = process.env.SMS_PROVIDER_URL || '', SMS_KEY = process.env.SMS_API_KEY || '', MAPS_KEY = process.env.MAPS_API_KEY || '';
+const GEMINI_KEY = process.env.GEMINI_API_KEY || '', SMS_URL = process.env.SMS_PROVIDER_URL || '', SMS_KEY = process.env.SMS_API_KEY || '', MAPS_KEY = process.env.MAPS_API_KEY || '', GEOAPIFY_KEY = process.env.GEOAPIFY_API_KEY || '';
 fs.mkdirSync(DIR, { recursive: true });
 
 /* ---- encrypted storage: AES-256-GCM, key from DATA_KEY or a private file ---- */
@@ -137,6 +137,27 @@ async function routeCalc(b) {
   const from = b && Array.isArray(b.from) && b.from.length === 2 ? [+b.from[0], +b.from[1]] : null;
   const to = b && Array.isArray(b.to) && b.to.length === 2 ? [+b.to[0], +b.to[1]] : null;
   if (!from || !to || !from.every(isFinite) || !to.every(isFinite)) throw { key: 'bad', code: 400 };
+  if (GEOAPIFY_KEY && typeof fetch === 'function') {
+    try {
+      const url = `https://api.geoapify.com/v1/routing?waypoints=${encodeURIComponent(from[0] + ',' + from[1] + '|' + to[0] + ',' + to[1])}&mode=drive&apiKey=${encodeURIComponent(GEOAPIFY_KEY)}`;
+      const r = await fetch(url);
+      if (r.ok) {
+        const j = await r.json();
+        const feat = j.features && j.features[0];
+        const props = feat && feat.properties;
+        const geom = feat && feat.geometry;
+        if (props && isFinite(props.distance)) {
+          const km = Math.round(props.distance / 100) / 10;
+          const durationMin = isFinite(props.time) ? Math.max(1, Math.round(props.time / 60)) : Math.max(2, Math.round(km / 22 * 60));
+          let rawPts = [];
+          if (geom && geom.type === 'LineString' && Array.isArray(geom.coordinates)) rawPts = geom.coordinates;
+          else if (geom && geom.type === 'MultiLineString' && Array.isArray(geom.coordinates)) rawPts = geom.coordinates.flat();
+          const path = rawPts.length ? rawPts.map(([lon, lat]) => [+lat.toFixed(5), +lon.toFixed(5)]) : [from, to];
+          return { km, durationMin, path, source: 'geoapify' };
+        }
+      }
+    } catch (e) { console.error('Geoapify route failed, falling back:', e.message); }
+  }
   if (MAPS_KEY && typeof fetch === 'function') {
     try {
       const url = `https://maps.googleapis.com/maps/api/directions/json?origin=${encodeURIComponent(from[0] + ',' + from[1])}&destination=${encodeURIComponent(to[0] + ',' + to[1])}&mode=driving&key=${encodeURIComponent(MAPS_KEY)}`;
@@ -158,6 +179,18 @@ async function routeCalc(b) {
 }
 async function geocodePlace(b) {
   const q = String((b && b.query) || '').trim(); if (!q) return { results: [], source: 'local' };
+  if (GEOAPIFY_KEY && typeof fetch === 'function') {
+    try {
+      const url = `https://api.geoapify.com/v1/geocode/search?text=${encodeURIComponent(q + ', Shivamogga, Karnataka, India')}&filter=rect:75.48,13.86,75.66,14.00&limit=6&apiKey=${encodeURIComponent(GEOAPIFY_KEY)}`;
+      const r = await fetch(url);
+      if (r.ok) {
+        const j = await r.json();
+        if (Array.isArray(j.features) && j.features.length) {
+          return { results: j.features.map(x => { const p = x.properties || {}; const label = p.formatted || p.name || q; return { en: label, kn: label, lat: p.lat, lon: p.lon }; }).filter(x => isFinite(x.lat) && isFinite(x.lon)), source: 'geoapify' };
+        }
+      }
+    } catch (e) { console.error('Geoapify geocode failed, falling back:', e.message); }
+  }
   if (MAPS_KEY && typeof fetch === 'function') {
     try {
       const url = `https://maps.googleapis.com/maps/api/geocode/json?address=${encodeURIComponent(q + ', Shivamogga, Karnataka')}&key=${encodeURIComponent(MAPS_KEY)}`;
@@ -183,7 +216,7 @@ const OPEN = ['complain'];
 
 async function api(req, res, url) {
   const p = url.pathname.replace(/^\/api\//, ''), ip = req.headers['true-client-ip'] || (req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.socket.remoteAddress;
-  if (p === 'ping') return send(res, 200, { sari: true, ai: !!GEMINI_KEY, maps: !!MAPS_KEY, sms: !!(SMS_URL && SMS_KEY) });
+  if (p === 'ping') return send(res, 200, { sari: true, ai: !!GEMINI_KEY, maps: !!(GEOAPIFY_KEY || MAPS_KEY), mapsProvider: GEOAPIFY_KEY ? 'geoapify' : MAPS_KEY ? 'google' : 'local', sms: !!(SMS_URL && SMS_KEY) });
   if (p === 'events') {
     const cnt = liveByIp.get(ip) || 0; if (cnt >= 10) return send(res, 429, { error: 'slow' });
     liveByIp.set(ip, cnt + 1);
@@ -229,7 +262,7 @@ async function api(req, res, url) {
     const payload = b.p && typeof b.p === 'object' ? Object.assign({}, b.p) : {};
     if (b.type === 'book' || b.type === 'counterBook') {
       delete payload.kmOverride; delete payload.homeKmOverride; delete payload.pathOverride; delete payload.durationMin;
-      if (MAPS_KEY) {
+      if (GEOAPIFY_KEY || MAPS_KEY) {
         const st = Core.by(S.stands, payload.standId);
         const fromPt = payload.home && isFinite(payload.home[0]) ? payload.home : (st ? [st.lat, st.lon] : null);
         if (fromPt && Array.isArray(payload.to) && payload.to.length === 2) {
