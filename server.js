@@ -107,7 +107,7 @@ async function aiDraftLetter(b) {
     const langName = { en: 'English', kn: 'Kannada', hi: 'Hindi', ur: 'Urdu' }[lang];
     const prompt = `Write a concise, polite, formal night-duty auto-rickshaw permit application letter in ${langName} addressed to Traffic Police Department, Shivamogga. Details: Driver: ${b.driverName || 'Driver'}, SMG: ${b.smg || 'N/A'}, Auto plate: ${b.plate || 'N/A'}, Duration: ${b.days || 30} days, Hours: ${b.nightStart || '22:00'} to ${b.nightEnd || '05:00'}, Area: ${b.area || 'Shivamogga'}, Focus/Preset: ${b.preset || 'standard'}, Driver note: ${b.reason || 'none'}. Output ONLY the letter body without markdown or extra commentary.`;
     try {
-      const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=' + encodeURIComponent(GEMINI_KEY), {
+      const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=' + encodeURIComponent(GEMINI_KEY), {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 0.3, maxOutputTokens: 512 } })
       });
