@@ -1,0 +1,232 @@
+/* Payana server. No packages to install: node server.js
+   Checks every action again on the server, sends each role only what it may see, keeps data encrypted on disk
+   with dated backups, and pushes changes to all open screens. */
+'use strict';
+const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto');
+/* zero-dependency .env loader */
+(function loadEnv() {
+  const f = path.join(__dirname, '.env');
+  if (!fs.existsSync(f)) return;
+  fs.readFileSync(f, 'utf8').split(/\r?\n/).forEach(line => {
+    const t = line.trim(); if (!t || t[0] === '#') return;
+    const eq = t.indexOf('='); if (eq < 1) return;
+    const k = t.slice(0, eq).trim(); let v = t.slice(eq + 1).trim();
+    if ((v[0] === '"' && v.endsWith('"')) || (v[0] === "'" && v.endsWith("'"))) v = v.slice(1, -1);
+    if (!(k in process.env)) process.env[k] = v;
+  });
+})();
+const Core = require('./public/core.js'), seed = require('./public/seed.js');
+const PORT = process.env.PORT || 3000, DIR = process.env.DATA_DIR || path.join(__dirname, 'data'), DEMO = process.env.DEMO !== '0', PUB = path.join(__dirname, 'public');
+const GEMINI_KEY = process.env.GEMINI_API_KEY || '', SMS_URL = process.env.SMS_PROVIDER_URL || '', SMS_KEY = process.env.SMS_API_KEY || '', MAPS_KEY = process.env.MAPS_API_KEY || '';
+fs.mkdirSync(DIR, { recursive: true });
+
+/* ---- encrypted storage: AES-256-GCM, key from DATA_KEY or a private file ---- */
+const KEYF = path.join(DIR, 'key'), FILE = path.join(DIR, 'state.enc');
+if (!process.env.DATA_KEY && !fs.existsSync(KEYF)) fs.writeFileSync(KEYF, crypto.randomBytes(32).toString('hex'), { mode: 0o600 });
+const KEY = crypto.createHash('sha256').update(process.env.DATA_KEY || fs.readFileSync(KEYF, 'utf8')).digest();
+const seal = o => { const iv = crypto.randomBytes(12), c = crypto.createCipheriv('aes-256-gcm', KEY, iv), b = Buffer.concat([c.update(JSON.stringify(o), 'utf8'), c.final()]); return Buffer.concat([iv, c.getAuthTag(), b]); };
+const open = b => { const d = crypto.createDecipheriv('aes-256-gcm', KEY, b.subarray(0, 12)); d.setAuthTag(b.subarray(12, 28)); return JSON.parse(Buffer.concat([d.update(b.subarray(28)), d.final()]).toString('utf8')); };
+let S = fs.existsSync(FILE) ? open(fs.readFileSync(FILE)) : seed(Date.now()); S = seed.trim(S, Date.now()); S.settings.demo = DEMO; if (!DEMO) S.demo.clock = null;
+/* Guarantee Ananya demo passenger account (5550020001) exists in demo mode */
+if (DEMO && !(S.passengers || []).some(p => p.phone === '5550020001')) {
+  S.passengers = S.passengers || [];
+  S.passengers.unshift({ id: 'P-0001', name: 'Ananya', kn: 'ಅನನ್ಯ', phone: '5550020001', women: true, at: Date.now() - 40 * Core.DAY, consentAt: Date.now() - 40 * Core.DAY, terms: Core.TERMS, train: true });
+}
+let timer = null;
+function write() { fs.writeFileSync(FILE + '.tmp', seal(S), { mode: 0o600 }); fs.renameSync(FILE + '.tmp', FILE); }
+function save() { clearTimeout(timer); timer = setTimeout(write, 300); }
+function backup() { const b = path.join(DIR, 'backups'); fs.mkdirSync(b, { recursive: true }); fs.writeFileSync(path.join(b, 'state-' + new Date().toISOString().slice(0, 13).replace(/\D/g, '') + '.enc'), seal(S), { mode: 0o600 }); fs.readdirSync(b).sort().slice(0, -48).forEach(f => fs.unlinkSync(path.join(b, f))); }
+/* retention: personal links on old finished rides are dropped after the set number of days */
+function retain() { Core.retain(S, Date.now()); save(); }
+backup(); retain(); setInterval(() => { backup(); retain(); const now = Date.now(); for (const [k, v] of sessions) if (v.till < now) sessions.delete(k); for (const [k, v] of otps) if (v.till < now) otps.delete(k); for (const [k, a] of hits) { const f = a.filter(t => now - t < 6e4); f.length ? hits.set(k, f) : hits.delete(k); } }, 36e5).unref();
+
+/* ---- sessions and one-time codes ---- */
+const sessions = new Map(), otps = new Map(), hits = new Map(), live = new Set();
+const h = s => crypto.createHash('sha256').update(String(s)).digest('hex');
+function limit(key, max, ms) { const n = Date.now(), a = (hits.get(key) || []).filter(t => n - t < ms); a.push(n); hits.set(key, a); if (a.length > max) throw { key: 'slow', code: 429 }; }
+function session(actor) { const t = crypto.randomBytes(24).toString('base64url'); sessions.set(h(t), { actor, till: Date.now() + (actor.role === 'officer' || actor.role === 'admin' ? 10 : 24 * 7) * 36e5 }); return t; }
+function who(req) { const m = /^Bearer (.+)$/.exec(req.headers.authorization || ''), s = m && sessions.get(h(m[1])); if (m && (!s || s.till < Date.now())) throw { key: 'net', code: 401 }; return s ? s.actor : { role: 'public' }; }
+/* SMS provider hook: set SMS_PROVIDER_URL & SMS_API_KEY in .env for live SMS; otherwise demo shows OTP on screen. */
+async function sendSms(phone, text) {
+  if (SMS_URL && SMS_KEY && typeof fetch === 'function') {
+    try {
+      const r = await fetch(SMS_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + SMS_KEY }, body: JSON.stringify({ to: phone, message: text }) });
+      if (r.ok) return true;
+      console.error('SMS provider error:', r.status);
+    } catch (e) { console.error('SMS request failed:', e.message); }
+  }
+  if (!DEMO) console.log('SMS not configured, message for', String(phone).slice(-4));
+  return false;
+}
+function localDraftLetter(b) {
+  const lang = ['kn', 'hi', 'ur'].includes(b.lang) ? b.lang : 'en';
+  const days = Math.min(90, Math.max(1, +b.days || 30));
+  const name = String(b.driverName || 'Driver').slice(0, 60), smg = String(b.smg || '').slice(0, 30), plate = String(b.plate || '').slice(0, 20);
+  const area = String(b.area || 'Shivamogga city').slice(0, 80), ns = b.nightStart || '22:00', ne = b.nightEnd || '05:00';
+  const extra = String(b.reason || '').trim().slice(0, 300);
+  const PRESET = {
+    standard: {
+      en: 'I operate regularly in Shivamogga and maintain a valid driving licence, badge, RC, FC, insurance, permit, and PUC.',
+      kn: 'ನಾನು ಶಿವಮೊಗ್ಗದಲ್ಲಿ ನಿಯಮಿತವಾಗಿ ಆಟೋ ಓಡಿಸುತ್ತೇನೆ ಮತ್ತು ಎಲ್ಲ ಮಾನ್ಯ ದಾಖಲೆಗಳನ್ನು ಇಟ್ಟುಕೊಂಡಿದ್ದೇನೆ.',
+      hi: 'मैं शिवमोग्गा में नियमित रूप से ऑटो चलाता हूँ और मेरे सभी कागज़ात वैध हैं।',
+      ur: 'میں شیوموگا میں باقاعدگی سے آٹو چلاتا ہوں اور میرے تمام کاغذات درست ہیں۔'
+    },
+    railway: {
+      en: 'I serve passengers arriving on late-night and early-morning trains (including the 4:30 am arrival) at Shivamogga Town Railway Station.',
+      kn: 'ಶಿವಮೊಗ್ಗ ಟೌನ್ ರೈಲ್ವೆ ನಿಲ್ದಾಣದಲ್ಲಿ ರಾತ್ರಿ ತಡವಾಗಿ ಮತ್ತು ಬೆಳಗಿನ 4:30ರ ರೈಲಿನಲ್ಲಿ ಬರುವ ಪ್ರಯಾಣಿಕರಿಗೆ ಸೇವೆ ನೀಡುತ್ತೇನೆ.',
+      hi: 'मैं शिवमोग्गा टाउन रेलवे स्टेशन पर देर रात और सुबह 4:30 बजे की ट्रेन के यात्रियों की सेवा करता हूँ।',
+      ur: 'میں شیوموگا ٹاؤن ریلوے اسٹیشن پر دیر رات اور صبح 4:30 بجے کی ٹرین کے مسافروں کی خدمت کرتا ہوں۔'
+    },
+    hospital: {
+      en: 'I support patients, attendants, and hospital staff travelling between McGann District Hospital, bus stands, and residential areas during night emergencies.',
+      kn: 'ರಾತ್ರಿ ತುರ್ತು ಸಮಯದಲ್ಲಿ ಮೆಗ್ಗಾನ್ ಜಿಲ್ಲಾ ಆಸ್ಪತ್ರೆ, ಬಸ್ ನಿಲ್ದಾಣ ಮತ್ತು ವಸತಿ ಪ್ರದೇಶಗಳ ನಡುವೆ ರೋಗಿಗಳು ಹಾಗೂ ಸಿಬ್ಬಂದಿಗೆ ಸೇವೆ ನೀಡುತ್ತೇನೆ.',
+      hi: 'मैं रात के आपात समय में मैक्गैन ज़िला अस्पताल, बस स्टैंड और आवासीय क्षेत्रों के बीच मरीज़ों और कर्मचारियों की सहायता करता हूँ।',
+      ur: 'میں رات کے ہنگامی اوقات میں میکگن ضلع اسپتال، بس اسٹینڈ اور رہائشی علاقوں کے درمیان مریضوں اور عملے کی مدد کرتا ہوں۔'
+    },
+    renewal: {
+      en: 'I am applying for renewal with a clean compliance record, zero overdue challans, and strict adherence to approved night fares.',
+      kn: 'ಯಾವುದೇ ಬಾಕಿ ಚಲನ್ ಇಲ್ಲದ ಸ್ವಚ್ಛ ದಾಖಲೆಯೊಂದಿಗೆ ಮತ್ತು ನಿಗದಿತ ರಾತ್ರಿ ದರವನ್ನು ಕಟ್ಟುನಿಟ್ಟಾಗಿ ಪಾಲಿಸುತ್ತಾ ನವೀಕರಣ ಕೋರುತ್ತೇನೆ.',
+      hi: 'मैं बिना किसी बकाया चालान के स्वच्छ रिकॉर्ड और तय रात के किराए का पालन करते हुए नवीनीकरण का अनुरोध करता हूँ।',
+      ur: 'میں بغیر کسی بقایا چالان کے صاف ریکارڈ اور طے شدہ رات کے کرائے کی پابندی کے ساتھ تجدید کی درخواست کرتا ہوں۔'
+    }
+  };
+  const p = (PRESET[b.preset] || PRESET.standard)[lang];
+  const note = [p, extra].filter(Boolean).join('\n');
+  if (lang === 'kn') return `ಇವರಿಗೆ,\nಸಂಚಾರ ಪೊಲೀಸ್ ವಿಭಾಗ, ಶಿವಮೊಗ್ಗ\n\nವಿಷಯ: ರಾತ್ರಿ ಕರ್ತವ್ಯಕ್ಕೆ ಆಟೋ ಓಡಿಸಲು ಅನುಮತಿ ಕೋರಿ\n\nಮಾನ್ಯರೇ,\nನಾನು ${name}${smg ? ', ' + smg : ''}. ${plate} ಸಂಖ್ಯೆಯ ಆಟೋ ಓಡಿಸುತ್ತೇನೆ. ಇಂದಿನಿಂದ ${days} ದಿನಗಳ ಕಾಲ ರಾತ್ರಿ ${ns} ರಿಂದ ಬೆಳಗ್ಗೆ ${ne} ರವರೆಗೆ ${area} ಸುತ್ತಮುತ್ತ ಆಟೋ ಓಡಿಸಲು ಅನುಮತಿ ನೀಡಬೇಕೆಂದು ಕೋರುತ್ತೇನೆ.\n\n${note}\n\nನಿಗದಿತ ರಾತ್ರಿ ದರ ಮಾತ್ರ ಪಡೆಯುತ್ತೇನೆ ಮತ್ತು ತಪಾಸಣೆ ವೇಳೆ ಎಲ್ಲ ದಾಖಲೆಗಳನ್ನು ತೋರಿಸುತ್ತೇನೆ.\n\nಇಂತಿ,\n${name}`;
+  if (lang === 'hi') return `सेवा में,\nट्रैफ़िक पुलिस विभाग, शिवमोग्गा\n\nविषय: रात्रि सेवा के लिए ऑटो संचालन की अनुमति हेतु अनुरोध\n\nमहोदय / महोदया,\nमैं ${name}${smg ? ', ' + smg : ''}, ऑटो संख्या ${plate} का चालक हूँ। मैं आज से ${days} दिनों के लिए रात ${ns} से सुबह ${ne} बजे तक ${area} क्षेत्र में ऑटो चलाने की अनुमति का अनुरोध करता हूँ।\n\n${note}\n\nमैं केवल अनुमोदित रात्रि किराया लूँगा और जाँच के समय सभी वैध कागज़ात प्रस्तुत करूँगा।\n\nभवदीय,\n${name}`;
+  if (lang === 'ur') return `بخدمت،\nٹریفک پولیس شعبہ، شیوموگا\n\nموضوع: رات کے وقت آٹو چلانے کی اجازت کی درخواست\n\nجناب / محترمہ،\nمیں ${name}${smg ? '، ' + smg : ''}، آٹو نمبر ${plate} کا ڈرائیور ہوں۔ میں آج سے ${days} دن کے لیے رات ${ns} سے صبح ${ne} بجے تک ${area} کے اطراف آٹو چلانے کی اجازت چاہتا ہوں۔\n\n${note}\n\nمیں صرف منظور شدہ رات کا کرایہ وصول کروں گا اور چیکنگ پر تمام درست کاغذات پیش کروں گا۔\n\nآپ کا مخلص،\n${name}`;
+  return `To,\nThe Traffic Police Department, Shivamogga\n\nSubject: Request for night-duty auto-rickshaw permit (${days} days)\n\nSir / Madam,\nI, ${name}${smg ? ' (' + smg + ')' : ''}, drive auto-rickshaw ${plate}. I respectfully request a night-duty permit to operate between ${ns} and ${ne} around ${area} for ${days} days from today.\n\n${note}\n\nI commit to charging only the approved night fare, carrying all valid driver and vehicle documents, and cooperating with traffic inspections.\n\nYours faithfully,\n${name}`;
+}
+async function aiDraftLetter(b) {
+  const lang = ['kn', 'hi', 'ur'].includes(b.lang) ? b.lang : 'en';
+  if (GEMINI_KEY && typeof fetch === 'function') {
+    const langName = { en: 'English', kn: 'Kannada', hi: 'Hindi', ur: 'Urdu' }[lang];
+    const prompt = `Write a concise, polite, formal night-duty auto-rickshaw permit application letter in ${langName} addressed to Traffic Police Department, Shivamogga. Details: Driver: ${b.driverName || 'Driver'}, SMG: ${b.smg || 'N/A'}, Auto plate: ${b.plate || 'N/A'}, Duration: ${b.days || 30} days, Hours: ${b.nightStart || '22:00'} to ${b.nightEnd || '05:00'}, Area: ${b.area || 'Shivamogga'}, Focus/Preset: ${b.preset || 'standard'}, Driver note: ${b.reason || 'none'}. Output ONLY the letter body without markdown or extra commentary.`;
+    try {
+      const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=' + encodeURIComponent(GEMINI_KEY), {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 0.3, maxOutputTokens: 512 } })
+      });
+      if (r.ok) {
+        const j = await r.json();
+        const text = j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts && j.candidates[0].content.parts.map(x => x.text || '').join('').trim();
+        if (text) return { text, source: 'gemini', lang };
+      }
+    } catch (e) { console.error('Gemini draft failed, using template:', e.message); }
+  }
+  return { text: localDraftLetter(b), source: 'template', lang };
+}
+function decodePolyline(str) {
+  let index = 0, lat = 0, lng = 0, pts = [];
+  while (index < str.length) {
+    let b, shift = 0, result = 0;
+    do { b = str.charCodeAt(index++) - 63; result |= (b & 0x1f) << shift; shift += 5; } while (b >= 0x20);
+    lat += (result & 1) ? ~(result >> 1) : (result >> 1);
+    shift = 0; result = 0;
+    do { b = str.charCodeAt(index++) - 63; result |= (b & 0x1f) << shift; shift += 5; } while (b >= 0x20);
+    lng += (result & 1) ? ~(result >> 1) : (result >> 1);
+    pts.push([+(lat / 1e5).toFixed(5), +(lng / 1e5).toFixed(5)]);
+  }
+  return pts;
+}
+async function routeCalc(b) {
+  const from = b && Array.isArray(b.from) && b.from.length === 2 ? [+b.from[0], +b.from[1]] : null;
+  const to = b && Array.isArray(b.to) && b.to.length === 2 ? [+b.to[0], +b.to[1]] : null;
+  if (!from || !to || !from.every(isFinite) || !to.every(isFinite)) throw { key: 'bad', code: 400 };
+  if (MAPS_KEY && typeof fetch === 'function') {
+    try {
+      const url = `https://maps.googleapis.com/maps/api/directions/json?origin=${encodeURIComponent(from[0] + ',' + from[1])}&destination=${encodeURIComponent(to[0] + ',' + to[1])}&mode=driving&key=${encodeURIComponent(MAPS_KEY)}`;
+      const r = await fetch(url);
+      if (r.ok) {
+        const j = await r.json();
+        const leg = j.routes && j.routes[0] && j.routes[0].legs && j.routes[0].legs[0];
+        const poly = j.routes && j.routes[0] && j.routes[0].overview_polyline && j.routes[0].overview_polyline.points;
+        if (leg && leg.distance && isFinite(leg.distance.value)) {
+          const km = Math.round(leg.distance.value / 100) / 10;
+          const durationMin = leg.duration ? Math.max(1, Math.round(leg.duration.value / 60)) : Math.max(2, Math.round(km / 22 * 60));
+          return { km, durationMin, path: poly ? decodePolyline(poly) : [from, to], source: 'maps_api' };
+        }
+      }
+    } catch (e) { console.error('Maps API route failed, falling back to local net:', e.message); }
+  }
+  const r = Core.route(from, to), km = Math.round(r.km * 10) / 10;
+  return { km, durationMin: Math.max(2, Math.round(km / 22 * 60)), path: r.path, source: 'local' };
+}
+async function geocodePlace(b) {
+  const q = String((b && b.query) || '').trim(); if (!q) return { results: [], source: 'local' };
+  if (MAPS_KEY && typeof fetch === 'function') {
+    try {
+      const url = `https://maps.googleapis.com/maps/api/geocode/json?address=${encodeURIComponent(q + ', Shivamogga, Karnataka')}&key=${encodeURIComponent(MAPS_KEY)}`;
+      const r = await fetch(url);
+      if (r.ok) {
+        const j = await r.json();
+        if (Array.isArray(j.results) && j.results.length) {
+          return { results: j.results.slice(0, 5).map(x => ({ en: x.formatted_address, kn: x.formatted_address, lat: x.geometry.location.lat, lon: x.geometry.location.lng })), source: 'maps_api' };
+        }
+      }
+    } catch (e) { console.error('Maps geocode failed, falling back to local places:', e.message); }
+  }
+  const lq = q.toLowerCase();
+  const pool = [...Core.GEO.stands, ...Core.GEO.places];
+  const matches = pool.filter(x => (x.en || '').toLowerCase().includes(lq) || (x.kn || '').toLowerCase().includes(lq)).slice(0, 6);
+  return { results: matches.map(x => ({ id: x.id || null, en: x.en, kn: x.kn, lat: x.lat, lon: x.lon, virtual: !!x.virtual })), source: 'local' };
+}
+
+const body = req => new Promise((ok, no) => { let b = ''; req.on('data', d => { b += d; if (b.length > 1.5e6) { req.destroy(); no({ key: 'bad', code: 413 }); } }); req.on('end', () => { try { ok(b ? JSON.parse(b) : {}); } catch (e) { no({ key: 'bad' }); } }); });
+const send = (res, code, o) => { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(o)); };
+const tell = () => live.forEach(r => r.write('data: ' + S.rev + '\n\n'));
+const OPEN = ['complain', 'demoClock', 'demoDriver'];
+
+async function api(req, res, url) {
+  const p = url.pathname.replace(/^\/api\//, ''), ip = req.headers['true-client-ip'] || (req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.socket.remoteAddress;
+  if (p === 'ping') return send(res, 200, { sari: true, ai: !!GEMINI_KEY, maps: !!MAPS_KEY, sms: !!(SMS_URL && SMS_KEY) });
+  if (p === 'events') { res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive' }); res.write('retry: 2000\n\n'); live.add(res); req.on('close', () => live.delete(res)); return; }
+  if (p === 'state') return send(res, 200, Core.view(S, who(req)));
+  if (p === 'lookup') { limit('look' + ip, 120, 6e4); return send(res, 200, Core.lookup(S, url.searchParams.get('c'), Core.clock(S, Date.now()))); }
+  if (p === 'track') { limit('trk' + ip, 30, 6e4); return send(res, 200, Core.track(S, url.searchParams.get('id')) || {}); }
+  if (req.method !== 'POST') return send(res, 404, { error: 'bad' });
+  const b = await body(req);
+  if (p === 'otp') {
+    limit('otp' + ip, 20, 6e4); limit('otp' + b.role + b.id, 5, 6e4); const x = Core.login(S, b.role, b.id), c = String(crypto.randomInt(100000, 1000000));
+    otps.set(b.role + '|' + b.id, { c: h(c), actor: x.actor, till: Date.now() + 3e5, n: 0, dpdpAt: b.dpdp ? Date.now() : null, dpdpVer: b.dpdp ? Core.TERMS : null }); await sendSms(x.phone, 'Payana code: ' + c); return send(res, 200, { to: '••••• •' + String(x.phone).slice(-4), demo: DEMO ? c : undefined });
+  }
+  if (p === 'verify') {
+    const k = b.role + '|' + b.id, o = otps.get(k); if (!o || o.till < Date.now() || o.n >= 5) { otps.delete(k); throw { key: 'slow' }; }
+    if (!crypto.timingSafeEqual(Buffer.from(o.c), Buffer.from(h(String(b.code).trim())))) { o.n++; throw { key: 'badCode' }; } otps.delete(k);
+    if (o.dpdpAt) {
+      if (o.actor.role === 'passenger') { const u = S.passengers.find(x => x.id === o.actor.id); if (u) { u.dpdpAt = o.dpdpAt; u.dpdpVer = o.dpdpVer; } }
+      else if (o.actor.role === 'driver') { const u = S.drivers.find(x => x.id === o.actor.id); if (u) { u.dpdpAt = o.dpdpAt; u.dpdpVer = o.dpdpVer; } }
+      save();
+    }
+    return send(res, 200, { actor: o.actor, token: session(o.actor), dpdpAt: o.dpdpAt, dpdpVer: o.dpdpVer });
+  }
+  if (p === 'route') { limit('rt' + ip, 120, 6e4); return send(res, 200, await routeCalc(b || {})); }
+  if (p === 'geocode') { limit('gc' + ip, 60, 6e4); return send(res, 200, await geocodePlace(b || {})); }
+  if (p === 'ai-draft') {
+    const a = who(req); if (!['driver', 'officer', 'admin'].includes(a.role)) throw { key: 'forbidden', code: 403 };
+    limit('ai' + ip, 30, 6e4);
+    const out = await aiDraftLetter(b || {});
+    return send(res, 200, out);
+  }
+  if (p === 'act') {
+    const a = who(req); limit('act' + ip, 240, 6e4); if (a.role === 'public' && !OPEN.includes(b.type)) throw { key: 'forbidden', code: 403 }; if (a.role === 'public') limit('pub' + ip, 40, 6e4);
+    const next = structuredClone(S), out = Core.apply(next, a, b.type, b.p, { now: Date.now() }); S = next; save();
+    if (String(b.type).startsWith('register')) { out.actor = { role: out.role, id: out.id }; out.token = session(out.actor); }
+    if (b.type === 'eraseMe') { for (const [k, s] of sessions) if (s.actor.id === a.id) sessions.delete(k); setTimeout(() => { write(); }, 0); }
+    if (b.type === 'saveUser') for (const [k, s] of sessions) { const u = S.users.find(x => x.id === s.actor.id); if (u && !u.active) sessions.delete(k); }
+    send(res, 200, out); return tell();
+  }
+  if (p === 'reset') { if (!DEMO) throw { key: 'forbidden', code: 403 }; S = seed(Date.now()); sessions.clear(); save(); send(res, 200, {}); return tell(); }
+  send(res, 404, { error: 'bad' });
+}
+const TYPE = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.webp': 'image/webp', '.png': 'image/png', '.woff2': 'font/woff2', '.json': 'application/json' };
+http.createServer(async (req, res) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff'); res.setHeader('Referrer-Policy', 'no-referrer'); res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
+  try {
+    const url = new URL(req.url, 'http://x'); if (url.pathname.startsWith('/api/')) return await api(req, res, url);
+    const f = path.normalize(path.join(PUB, url.pathname === '/' ? 'index.html' : decodeURIComponent(url.pathname))); if (!f.startsWith(PUB + path.sep) || !fs.existsSync(f) || !fs.statSync(f).isFile()) { res.writeHead(404); return res.end('Not found'); }
+    res.writeHead(200, { 'Content-Type': TYPE[path.extname(f)] || 'application/octet-stream', 'Cache-Control': /\.(webp|woff2)$/.test(f) ? 'public, max-age=86400' : 'no-cache' }); fs.createReadStream(f).pipe(res);
+  } catch (e) { if (!e.key) console.error(e); if (!res.headersSent) send(res, e.code >= 400 ? e.code : 400, { error: e.key || 'bad' }); }
+}).listen(PORT, () => console.log('Payana is running: http://localhost:' + PORT + (DEMO ? '  (demo mode: login codes show on screen)' : '')));
+process.on('SIGTERM', () => { write(); process.exit(0); }); process.on('SIGINT', () => { write(); process.exit(0); });

@@ -1,0 +1,8 @@
+{
+  "name": "payana",
+  "version": "1.0.0",
+  "description": "Prepaid auto-rickshaw and traffic police management for Shivamogga (hackathon prototype)",
+  "private": true,
+  "scripts": { "start": "node server.js", "test": "node --test" },
+  "engines": { "node": ">=18" }
+}
