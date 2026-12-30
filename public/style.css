@@ -97,6 +97,8 @@ label.fl{display:flex;flex-direction:column;gap:.375rem;font-size:.9375rem;font-
 .doc-empty-frame{border:1.5px dashed #C7C3B8;background:var(--bg);border-radius:var(--r);padding:1.75rem 1.25rem;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:.4rem;color:var(--ink-2)}
 .doc-photo-box{display:flex;flex-direction:column;gap:.4rem;align-items:center}
 .doc-mask-wrap{position:relative;width:100%;overflow:hidden;border-radius:var(--rs)}
+.brand-hero{gap:.7rem}.brand-hero svg{width:42px;height:42px}.brand-hero span{font-size:2rem;font-weight:800;letter-spacing:.06em;line-height:1}
+@media(max-width:520px){.brand-hero svg{width:36px;height:36px}.brand-hero span{font-size:1.55rem}}
 .doc-mask-bar{position:absolute;left:24%;right:19%;top:57%;bottom:18%;background:rgba(26,26,26,.94);color:#F8F7F4;border-radius:4px;display:flex;align-items:center;justify-content:center;text-align:center;padding:.35rem .5rem;font-size:.72rem;font-weight:700;letter-spacing:.02em;line-height:1.25;pointer-events:none}
 /* Rapido-style Pick on Map center pin & confirm overlay */
 .center-pin{position:absolute;left:50%;top:50%;transform:translate(-50%,-100%);z-index:920;pointer-events:none;display:flex;flex-direction:column;align-items:center}
