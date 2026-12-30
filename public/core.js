@@ -169,7 +169,7 @@ function challanSummary(s, d, now) {
   const unpaid = d ? (s.challans || []).filter(c => c.driverId === d.id && c.status === 'unpaid') : [];
   const total = sum(unpaid.map(c => c.amount));
   const overdue = unpaid.filter(c => challanAge(c, now) > lim).length;
-  return { count: unpaid.length, total, overdue, items: unpaid.map(c => ({ id: c.id, offence: c.offence, amount: c.amount, at: c.at, age: challanAge(c, now), over: challanAge(c, now) > lim })) };
+  return { count: unpaid.length, total, overdue, items: unpaid.map(c => ({ id: c.id, offence: c.offence, amount: c.amount, at: c.at, age: challanAge(c, now), over: challanAge(c, now) > lim, notices_sent: c.notices_sent || 0, notice_history: c.notice_history || [] })) };
 }
 function lastPermitState(s, d, now) {
   const p = activePermit(s, d, now); if (p) return 'active';
@@ -289,7 +289,20 @@ function forecast(s, now) {
 }
 /* names come off old finished rides after the set number of days */
 function retain(s, now) { const lim = now - s.settings.keepDays * DAY; let n = 0; s.trips.forEach(t => { if (t.at < lim && t.passengerId) { t.passengerId = null; t.path = null; if (t.fromName === 'home') t.from = null; n++; } }); return n; }
-const OFFENCES = { overcharge: 500, nometer: 500, docs: 2000, nopermit: 5000, nonight: 1000, unsafe: 1000, parking: 500, refusal: 500, wrongid: 1000 };
+const RTO_VIOLATIONS = {
+  overcharge: { key: 'overcharge', label: 'Charged above approved fare / Overcharging', kn: 'ನಿಗದಿತ ದರಕ್ಕಿಂತ ಹೆಚ್ಚು ವಸೂಲಿ', fine: 500 },
+  nometer: { key: 'nometer', label: 'Meter not used / Refusal to ply', kn: 'ಮೀಟರ್ ಬಳಸಿಲ್ಲ / ಸವಾರಿ ನಿರಾಕರಣೆ', fine: 500 },
+  parking: { key: 'parking', label: 'Wrong parking / No-parking zone', kn: 'ತಪ್ಪು ನಿಲುಗಡೆ / ನೋ-ಪಾರ್ಕಿಂಗ್ ವಲಯ', fine: 1000 },
+  signal: { key: 'signal', label: 'Signal jumping / One-way offence', kn: 'ಸಿಗ್ನಲ್ ಜಂಪ್ / ಏಕಮುಖ ಉಲ್ಲಂಘನೆ', fine: 500 },
+  mobile: { key: 'mobile', label: 'Using mobile phone while driving', kn: 'ಚಾಲನೆ ವೇಳೆ ಮೊಬೈಲ್ ಬಳಕೆ', fine: 1000 },
+  overspeed: { key: 'overspeed', label: 'Overspeeding / Dangerous driving', kn: 'ಅತಿವೇಗ / ಅಪಾಯಕಾರಿ ಚಾಲನೆ', fine: 1000 },
+  noinsurance: { key: 'noinsurance', label: 'Driving without valid Insurance', kn: 'ಮಾನ್ಯ ವಿಮೆ ಇಲ್ಲದೆ ಚಾಲನೆ', fine: 1000 },
+  nodl: { key: 'nodl', label: 'Driving without valid Driving Licence', kn: 'ಮಾನ್ಯ ಚಾಲನಾ ಪರವಾನಗಿ ಇಲ್ಲದೆ ಚಾಲನೆ', fine: 1000 },
+  docs: { key: 'docs', label: 'Lapsed documents (FC / PUC / Permit)', kn: 'ಅವಧಿ ಮುಗಿದ ದಾಖಲೆಗಳು (FC / PUC / ಪರ್ಮಿಟ್)', fine: 2000 },
+  misbehaving: { key: 'misbehaving', label: 'Misbehaving with Traffic Police', kn: 'ಸಂಚಾರ ಪೊಲೀಸರೊಂದಿಗೆ ಅನುಚಿತ ವರ್ತನೆ', fine: 2000 }
+};
+const OFFENCES = { overcharge: 500, nometer: 500, parking: 1000, signal: 500, mobile: 1000, overspeed: 1000, noinsurance: 1000, nodl: 1000, docs: 2000, misbehaving: 2000, nopermit: 5000, nonight: 1000, unsafe: 1000, refusal: 500, wrongid: 1000 };
+const rtoFine = k => { if (RTO_VIOLATIONS[k]) return RTO_VIOLATIONS[k].fine; if (OFFENCES[k] != null) return OFFENCES[k]; const f = Object.values(RTO_VIOLATIONS).find(v => v.label.toLowerCase() === String(k || '').toLowerCase()); return f ? f.fine : 0; };
 
 /* ---------- audit trail: each entry carries the hash of the one before it ---------- */
 function audit(s, actor, act, target, detail, now) {
@@ -608,15 +621,49 @@ const ACT = {
   inspect: ['police', (s, a, p, now) => {
     const d = by(s.drivers, p.driverId), v = d ? vehOf(s, d) : null, vio = (p.violations || []).filter(k => OFFENCES[k] != null), act = ['none', 'warning', 'notice', 'challan', 'seized'].includes(p.action) ? p.action : 'none'; need(d || p.plate, 'bad'); need(!(act === 'challan') || vio.length, 'pickViolation');
     const x = { id: nid(s, 'IN'), at: now, officer: a.id, driverId: d ? d.id : null, vehicleId: v ? v.id : null, plate: v ? v.plate : clip(p.plate, 16).toUpperCase(), code: clip(p.code, 16), standId: p.standId || null, place: clip(p.place, 80), night: isNight(s, now), result: vio.length ? 'violation' : 'ok', violations: vio, action: act, note: clip(p.note, 300), photo: clip(p.photo, 60000) || null };
-    if (act === 'challan' && d) { const c = { id: nid(s, 'CH'), driverId: d.id, vehicleId: v && v.id, plate: x.plate, offence: vio[0], more: vio.slice(1), amount: sum(vio.map(k => OFFENCES[k])), at: now, status: 'unpaid', src: 'inspection', by: a.id }; s.challans.unshift(c); x.challanId = c.id; notify(s, d.id, 'New challan ' + c.id + ': ₹' + c.amount, 'ಹೊಸ ಚಲನ್ ' + c.id + ': ₹' + c.amount, now, 'challans'); }
+    if (act === 'challan' && d) { const c = { id: nid(s, 'CH'), driverId: d.id, vehicleId: v && v.id, plate: x.plate, offence: vio[0], more: vio.slice(1), amount: sum(vio.map(k => OFFENCES[k])), at: now, status: 'unpaid', src: 'inspection', by: a.id, notices_sent: 0, notice_history: [] }; s.challans.unshift(c); x.challanId = c.id; notify(s, d.id, 'New challan ' + c.id + ': ₹' + c.amount, 'ಹೊಸ ಚಲನ್ ' + c.id + ': ₹' + c.amount, now, 'challans'); }
     if (act === 'seized' && d) { d.online = false; d.status = 'suspended'; d.note = 'Auto seized ' + x.id; }
     if (d && p.caseId) { const c = by(s.cases, p.caseId); if (c) c.log.push({ at: now, st: 'inspected', by: a.id, note: x.id }); }
     s.inspections.unshift(x); return { id: x.id, challanId: x.challanId };
   }],
   addChallans: ['police', (s, a, p, now) => {
-    let n = 0; const bad = []; (p.rows || []).slice(0, 500).forEach((r, i) => { const pl = String(r.plate || '').toUpperCase().replace(/\W/g, ''), v = s.vehicles.find(x => x.plate.replace(/\W/g, '') === pl), at = /^\d{4}-\d\d-\d\d$/.test(r.date || '') ? fromDate(r.date) + 12 * 36e5 : now, amt = Math.round(+r.amount); if (!v || !(amt > 0)) { bad.push(i + 1); return; } const no = clip(r.no, 24) || nid(s, 'CH'); if (by(s.challans, no)) { const c = by(s.challans, no); if (/^paid$/i.test(r.status || '') && c.status !== 'paid') { c.status = 'paid'; c.paidAt = now; n++; } return; } const d = s.drivers.find(x => x.vehicleId === v.id) || by(s.drivers, v.ownerId); s.challans.unshift({ id: no, driverId: d ? d.id : null, vehicleId: v.id, plate: v.plate, offence: clip(r.offence, 60) || 'other', amount: amt, at, status: /^paid$/i.test(r.status || '') ? 'paid' : 'unpaid', src: p.src || 'import', by: a.id }); n++; }); s.challans.sort((x, y) => y.at - x.at); return { n, bad };
+    let n = 0; const bad = [];
+    (p.rows || []).slice(0, 500).forEach((r, i) => {
+      const pl = String(r.plate || '').toUpperCase().replace(/\W/g, ''), v = s.vehicles.find(x => x.plate.replace(/\W/g, '') === pl);
+      const at = /^\d{4}-\d\d-\d\d$/.test(r.date || '') ? fromDate(r.date) + 12 * 36e5 : now;
+      const offKey = clip(r.offence, 60) || 'overcharge';
+      const official = rtoFine(offKey);
+      const amt = p.src === 'officer' ? official : (official > 0 && !(r.amount > 0) ? official : Math.round(+r.amount || official));
+      if (!v || !(amt > 0)) { bad.push(i + 1); return; }
+      const no = clip(r.no, 24) || nid(s, 'CH');
+      if (by(s.challans, no)) { const c = by(s.challans, no); if (/^paid$/i.test(r.status || '') && c.status !== 'paid') { c.status = 'paid'; c.paidAt = now; n++; } return; }
+      const d = s.drivers.find(x => x.vehicleId === v.id) || by(s.drivers, v.ownerId);
+      s.challans.unshift({ id: no, driverId: d ? d.id : null, vehicleId: v.id, plate: v.plate, offence: offKey, amount: amt, at, status: /^paid$/i.test(r.status || '') ? 'paid' : 'unpaid', src: p.src || 'import', by: a.id, notices_sent: 0, notice_history: [] });
+      if (d) notify(s, d.id, `New RTO challan ${no}: ₹${amt} (${(RTO_VIOLATIONS[offKey] || {}).label || offKey})`, `ಹೊಸ ಆರ್‌ಟಿಒ ಚಲನ್ ${no}: ₹${amt}`, now, 'challans');
+      n++;
+    });
+    s.challans.sort((x, y) => y.at - x.at); return { n, bad };
   }],
   setChallan: ['police', (s, a, p, now) => { const c = by(s.challans, p.id); need(c, 'bad'); need(['paid', 'unpaid', 'dropped'].includes(p.st), 'bad'); c.status = p.st; if (p.st === 'paid') c.paidAt = now; c.by = a.id; if (c.driverId) notify(s, c.driverId, 'Challan ' + c.id + ' is now ' + p.st, 'ಚಲನ್ ' + c.id + ' ಸ್ಥಿತಿ ಬದಲಾಗಿದೆ', now, 'challans'); }],
+  sendChallanNotice: ['police', (s, a, p, now) => {
+    const c = by(s.challans, p.id); need(c, 'bad'); need(c.status === 'unpaid', 'tooLate');
+    c.notices_sent = c.notices_sent || 0; c.notice_history = Array.isArray(c.notice_history) ? c.notice_history : [];
+    need(c.notices_sent < 3, 'maxNotices');
+    c.notices_sent += 1;
+    c.notice_history.push({ at: now, by: a.id, no: c.notices_sent });
+    if (c.driverId) notify(s, c.driverId, `Formal Warning Notice (${c.notices_sent}/3) for Challan ${c.id} (₹${c.amount}): Pay immediately to avoid UID/Permit suspension.`, `ಔಪಚಾರಿಕ ಎಚ್ಚರಿಕೆ ನೋಟಿಸ್ (${c.notices_sent}/3) — ಚಲನ್ ${c.id} (₹${c.amount}): ತಕ್ಷಣ ಪಾವತಿಸಿ.`, now, 'challans', { notice: true, challanId: c.id, noticeNo: c.notices_sent });
+    return { id: c.id, notices_sent: c.notices_sent, notice_history: c.notice_history };
+  }],
+  suspendByChallan: ['police', (s, a, p, now) => {
+    const c = by(s.challans, p.id); need(c, 'bad');
+    const age = challanAge(c, now), notices = c.notices_sent || 0;
+    need(c.status === 'unpaid' && age >= 15 && notices >= 3, 'suspendLocked');
+    const d = c.driverId ? by(s.drivers, c.driverId) : null; need(d, 'bad');
+    d.status = 'suspended'; d.online = false; d.note = `Suspended for unpaid challan ${c.id} (${age} days, ${notices}/3 formal notices)`;
+    (s.permits || []).forEach(pm => { if (pm.driverId === d.id && pm.status === 'approved') { pm.status = 'suspended'; pm.by = a.id; pm.decidedAt = now; pm.note = `Suspended due to unpaid challan ${c.id}`; } });
+    notify(s, d.id, `UID & Night Permit SUSPENDED due to unpaid Challan ${c.id} (₹${c.amount}, ${age} days unpaid, ${notices}/3 notices). Clear dues at Traffic Police desk.`, `ಚಲನ್ ${c.id} ಪಾವತಿಸದ ಕಾರಣ ನಿಮ್ಮ ಯುಐಡಿ ಮತ್ತು ಪರ್ಮಿಟ್ ಅಮಾನತುಗೊಂಡಿದೆ.`, now, 'challans', { suspended: true, challanId: c.id });
+    return { id: d.id, status: d.status, challanId: c.id };
+  }],
   caseStep: ['police', (s, a, p, now) => {
     const c = by(s.cases, p.id); need(c && c.status !== 'closed', 'tooLate'); need(['ack', 'investigating', 'closed'].includes(p.st), 'bad'); if (p.st === 'closed') { need(['upheld', 'notproved', 'settled'].includes(p.finding), 'needFinding'); need(clip(p.note).trim(), 'needNote'); c.finding = p.finding; c.refund = Math.max(0, Math.min(5000, +p.refund || 0)); c.closedAt = now; const t = c.tripId && by(s.trips, c.tripId); if (c.kind === 'lost' && t && t.lost && p.finding === 'settled') t.lost.status = 'returned'; }
     if (p.kind && KINDS.includes(p.kind)) c.kind = p.kind; c.status = p.st; c.log.push({ at: now, st: p.st, by: a.id, note: clip(p.note, 300) });
@@ -698,11 +745,18 @@ function upgrade(s) {
   (s.drivers || []).forEach(d => { if (d.sample == null && !d.markAt) d.sample = /^55500100/.test(d.phone || ''); });
   s.rentalRequests = s.rentalRequests || [];
   s.policeComplaints = s.policeComplaints || [];
+  s.settings = s.settings || {};
+  if (s.settings.lastRtoSync === undefined) s.settings.lastRtoSync = null;
+  (s.challans || []).forEach(c => {
+    if (typeof c.notices_sent !== 'number') c.notices_sent = 0;
+    if (!Array.isArray(c.notice_history)) c.notice_history = [];
+    if (c.src === 'import' && c.offence === 'parking' && c.amount === 500) c.amount = 1000;
+  });
   if ((s.drivers || []).some(d => d.id === 'D-0001')) (s.vehicles || []).forEach(v => { if (v.ownerId === 'OWNER') v.ownerId = 'D-0001'; });
   const existing = new Set((s.stands || []).map(x => x.id));
   GEO.stands.forEach(st => { if (!existing.has(st.id)) s.stands.push(Object.assign({ open: true }, st)); else { const cur = s.stands.find(x => x.id === st.id); if (cur.virtual == null) cur.virtual = !!st.virtual; } });
   return s;
 }
-const CORE = { upgrade, markAt, stale, GEO, DAY, sha256, code, clock, hm, dateStr, isNight, route, crow, fare, DOCS, docState, daysLeft, docList, docsOk, buildDocuments, permitState, activePermit, permitCheck, challanAge, challanSummary, complianceFlags, refundSummary, fleetTelemetry, hasActiveRental, BADGES, MILESTONE_PRESETS, badgeSummary, topUidDrivers, stats, card, lookup, KINDS, OFFENCES, sortText, suggest, learned, forecast, retain, TERMS, auditCheck, apply, view, track, login, demand, idCode, whyNot, by, actions: Object.keys(ACT), PLATE };
+const CORE = { upgrade, markAt, stale, GEO, DAY, sha256, code, clock, hm, dateStr, isNight, route, crow, fare, DOCS, docState, daysLeft, docList, docsOk, buildDocuments, permitState, activePermit, permitCheck, challanAge, challanSummary, complianceFlags, refundSummary, fleetTelemetry, hasActiveRental, BADGES, MILESTONE_PRESETS, badgeSummary, topUidDrivers, stats, card, lookup, KINDS, OFFENCES, RTO_VIOLATIONS, rtoFine, sortText, suggest, learned, forecast, retain, TERMS, auditCheck, apply, view, track, login, demand, idCode, whyNot, by, actions: Object.keys(ACT), PLATE };
 if (typeof module !== 'undefined') module.exports = CORE; else root.Core = CORE;
 })(typeof window !== 'undefined' ? window : globalThis);

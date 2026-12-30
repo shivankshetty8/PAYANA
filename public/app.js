@@ -155,10 +155,15 @@ setInterval(async () => {
 
 /* ---------- events ---------- */
 document.addEventListener('click', e => { const el = e.target.closest('[data-a]'); if (!el || el.disabled) return; if (el.matches('input[type=checkbox]')) return; const f = A[el.dataset.a]; if (f) { if (el.dataset.dial !== '112') e.preventDefault(); f(el); } });
-document.addEventListener('change', e => { const el = e.target; if (el.matches('input[type=checkbox][data-a]')) { const f = A[el.dataset.a]; if (f) f(el); return; } if (el.dataset.file) { const f = el.files[0]; if (f) Promise.resolve(FILE[el.dataset.file](f, el)).catch(x => toast(errText(x), 1)); el.value = ''; return; } if (el.dataset.f) { ui.f[el.dataset.f] = el.type === 'checkbox' ? el.checked : el.value; if (el.dataset.f === 'bd') { delete ui.f.bpt; } if (el.dataset.f === 'bs') ui.f.ba = ''; if (el.tagName === 'SELECT' || el.type === 'date') render(); } });
+document.addEventListener('change', e => { const el = e.target; if (el.matches('input[type=checkbox][data-a]')) { const f = A[el.dataset.a]; if (f) f(el); return; } if (el.dataset.file) { const f = el.files[0]; if (f) Promise.resolve(FILE[el.dataset.file](f, el)).catch(x => toast(errText(x), 1)); el.value = ''; return; } if (el.dataset.f) { ui.f[el.dataset.f] = el.type === 'checkbox' ? el.checked : el.value; if (el.dataset.f === 'bd') { delete ui.f.bpt; } if (el.dataset.f === 'bs') ui.f.ba = ''; if (el.dataset.f === 'ho') ui.f.ha = Core.rtoFine(el.value) || 500; if (el.tagName === 'SELECT' || el.type === 'date') render(); } });
 const LIVEIN = ['q', 'ov', 'rtext', 'ct', 'wt', 'nw', 'cp', 'rplate']; let typeT, geoT;
 document.addEventListener('input', e => {
   const el = e.target;
+  if (el.dataset && el.dataset.f === 'hp' && typeof chDriverHint === 'function') {
+    ui.f.hp = el.value;
+    const box = $('#chDrvLink'); if (box) box.innerHTML = chDriverHint(el.value);
+    return;
+  }
   if (el.id === 'b_geo') {
     const q = el.value.trim();
     clearTimeout(geoT);

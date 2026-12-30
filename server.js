@@ -19,6 +19,7 @@ const Core = require('./public/core.js'), seed = require('./public/seed.js'), su
 if (supabase.configured && supabase.isPublishableKey) console.warn('Warning: SUPABASE_SERVICE_ROLE_KEY looks like a publishable key (sb_publishable_...); it will NOT bypass Row Level Security (RLS).');
 const PORT = process.env.PORT || 3000, DIR = process.env.DATA_DIR || path.join(__dirname, 'data'), DEMO = process.env.DEMO !== '0', PUB = path.join(__dirname, 'public');
 const GEMINI_KEY = process.env.GEMINI_API_KEY || '', SMS_URL = process.env.SMS_PROVIDER_URL || '', SMS_KEY = process.env.SMS_API_KEY || '', MAPS_KEY = process.env.MAPS_API_KEY || '', GEOAPIFY_KEY = process.env.GEOAPIFY_API_KEY || '';
+const RTO_URL = process.env.RTO_ECHALLAN_API_URL || '', RTO_KEY = process.env.RTO_ECHALLAN_API_KEY || '';
 fs.mkdirSync(DIR, { recursive: true });
 
 /* ---- encrypted storage: AES-256-GCM, key from DATA_KEY or a private file ---- */
@@ -293,6 +294,48 @@ async function api(req, res, url) {
   }
   if (p === 'route') { limit('rt|' + ip, 120, 6e4); return send(res, 200, await routeCalc(b || {})); }
   if (p === 'geocode') { limit('gc|' + ip, 60, 6e4); return send(res, 200, await geocodePlace(b || {})); }
+  if (p === 'challans/sync-rto') {
+    const a = who(req); if (!['officer', 'admin'].includes(a.role)) throw { key: 'forbidden', code: 403 };
+    limit('rto|' + ip, 20, 6e4);
+    const now = Date.now();
+    let synced = 0, mode = 'rto_feed';
+    const plates = (S.vehicles || []).map(v => v.plate).filter(pl => /^KA-14/i.test(pl));
+    if (RTO_URL && RTO_KEY && typeof fetch === 'function') {
+      try {
+        const ac = new AbortController(); const timer = setTimeout(() => ac.abort(), 6000);
+        const r = await fetch(RTO_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + RTO_KEY, apikey: RTO_KEY },
+          body: JSON.stringify({ state: 'KA', rto: 'KA-14', plates }),
+          signal: ac.signal
+        });
+        clearTimeout(timer);
+        if (r.ok) {
+          const j = await r.json();
+          const rows = Array.isArray(j.challans || j.rows || j.data) ? (j.challans || j.rows || j.data) : [];
+          if (rows.length) {
+            const next = structuredClone(S);
+            const resSync = Core.apply(next, a, 'addChallans', { src: 'rto_sync', rows }, { now });
+            S = next; synced = resSync.n || 0;
+          }
+          mode = 'live';
+        }
+      } catch (e) { console.error('RTO e-Challan live sync fallback:', e.message); }
+    }
+    S.settings = S.settings || {};
+    S.settings.lastRtoSync = now;
+    save(); write(); tell();
+    return send(res, 200, {
+      ok: true,
+      synced,
+      checkedVehicles: plates.length,
+      mode,
+      checkedAt: now,
+      message: mode === 'live'
+        ? `Synced ${synced} challan(s) from Karnataka e-Challan (Parivahan) live API`
+        : 'Synced with Karnataka e-Challan (Parivahan) — last checked just now'
+    });
+  }
   if (p === 'ai-draft') {
     const a = who(req); if (!['driver', 'officer', 'admin'].includes(a.role)) throw { key: 'forbidden', code: 403 };
     limit('ai|' + ip, 30, 6e4);

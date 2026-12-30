@@ -124,7 +124,7 @@ test('QR lookup displays pending challans summary without leaking PII', () => {
   const s = make('15:00'), ravi = s.drivers.find(d => d.id === 'D-0002');
   const res = Core.lookup(s, ravi.tuid, NOW);
   assert.equal(res.challans.count, 2);
-  assert.equal(res.challans.total, 1000);
+  assert.equal(res.challans.total, 1500);
   assert.equal(res.challans.overdue, 1);
   assert.equal(res.challans.items.length, 2);
   const rawJson = JSON.stringify(res);
@@ -345,4 +345,42 @@ test('security and integrity guards: demo RBAC, duplicate pay/rate/refund, permi
   // Rental approval blocks assigning a vehicle currently held by another driver
   const rr = act(s, RAVI, 'requestRental', { vehicleId: 'V-0001', fromDate: Core.dateStr(NOW), toDate: Core.dateStr(NOW + Core.DAY) });
   fails('autoTaken', () => act(s, D1, 'decideRental', { id: rr.id, ok: true }));
+});
+
+test('RTO fine schedule, auto-locked officer fines, 3-notice tracking, and 15-day/3-notice suspend lock', () => {
+  const s = make('15:00');
+  // Seeded challans match official Karnataka / Shivamogga RTO schedule
+  assert.equal(s.challans.find(c => c.id === 'CH-0053').amount, 1000);
+  assert.equal(s.challans.find(c => c.id === 'CH-0056').amount, 1000);
+  assert.equal(s.challans.find(c => c.id === 'CH-0049').amount, 2000);
+  assert.equal(s.challans.find(c => c.id === 'CH-0058').amount, 500);
+  assert.equal(s.challans.find(c => c.id === 'CH-0052').amount, 500);
+  assert.equal(Core.RTO_VIOLATIONS.misbehaving.fine, 2000);
+  assert.equal(Core.RTO_VIOLATIONS.mobile.fine, 1000);
+  assert.equal(Core.RTO_VIOLATIONS.signal.fine, 500);
+  // Officer-issued challan enforces exact official RTO fine (ignores arbitrary override)
+  const addRes = act(s, O, 'addChallans', { src: 'officer', rows: [{ plate: 'KA-14-ZY-1037', date: Core.dateStr(NOW), offence: 'parking', amount: 123 }] });
+  assert.equal(addRes.n, 1);
+  const newest = s.challans[0];
+  assert.equal(newest.amount, 1000);
+  assert.equal(newest.notices_sent, 0);
+  assert.deepEqual(newest.notice_history, []);
+  // Suspend locked on CH-0049 (<15 days unpaid) even if 3 notices sent
+  for (let i = 1; i <= 3; i++) {
+    const r = act(s, O, 'sendChallanNotice', { id: 'CH-0049' });
+    assert.equal(r.notices_sent, i);
+  }
+  fails('maxNotices', () => act(s, O, 'sendChallanNotice', { id: 'CH-0049' }));
+  fails('suspendLocked', () => act(s, O, 'suspendByChallan', { id: 'CH-0049' }));
+  // Suspend locked on CH-0053 (>15 days unpaid) until 3 notices sent
+  fails('suspendLocked', () => act(s, O, 'suspendByChallan', { id: 'CH-0053' }));
+  act(s, O, 'sendChallanNotice', { id: 'CH-0053' });
+  fails('suspendLocked', () => act(s, O, 'suspendByChallan', { id: 'CH-0053' }));
+  act(s, O, 'sendChallanNotice', { id: 'CH-0053' });
+  fails('suspendLocked', () => act(s, O, 'suspendByChallan', { id: 'CH-0053' }));
+  act(s, O, 'sendChallanNotice', { id: 'CH-0053' });
+  // Both conditions met -> suspend succeeds
+  const sr = act(s, O, 'suspendByChallan', { id: 'CH-0053' });
+  assert.equal(sr.status, 'suspended');
+  assert.equal(s.drivers.find(d => d.id === sr.id).status, 'suspended');
 });
