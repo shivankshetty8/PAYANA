@@ -250,22 +250,62 @@ async function pollRidesNow() {
     return;
   }
   const lt = Store.actor.role === 'passenger' && liveTrip();
-  if (lt && ['requested', 'awaiting_rider_consent'].includes(lt.status)) {
+  if (lt && ['requested', 'awaiting_rider_consent', 'accepted', 'arriving', 'arrived', 'riding'].includes(lt.status)) {
     ridePollBusy = true;
     try {
       const r = await fetch(`/api/rides/${encodeURIComponent(lt.id)}?t=${Date.now()}`, { cache: 'no-store', headers: auth });
       if (r.ok) {
         const j = await r.json();
+        if (j.driverLat != null && j.driverLng != null) {
+          const tripMap = Maps.m && Maps.m.trip;
+          if (tripMap && tripMap.car && tripMap.car.setLatLng) {
+            tripMap.car.setLatLng([j.driverLat, j.driverLng]);
+          }
+          const etaEl = $('#liveEtaTxt');
+          if (etaEl && j.remainingKm != null) {
+            const mins = Math.max(1, Math.round(j.remainingKm / 22 * 60));
+            etaEl.textContent = j.arrived
+              ? L('Arrived at destination', 'ಗಮ್ಯಸ್ಥಾನ ತಲುಪಿದೆ')
+              : L(`${j.remainingKm.toFixed(1)} km away (~${mins} min)`, `${j.remainingKm.toFixed(1)} ಕಿ.ಮೀ (~${mins} ನಿಮಿಷ)`);
+          }
+        }
         const changed = (j.status && j.status !== lt.status)
           || (j.targetDriverId && j.targetDriverId !== lt.targetDriverId)
           || (j.requestedAt && Number(j.requestedAt) !== Number(lt.requestedAt))
-          || ((j.awaitingConsentDriver && j.awaitingConsentDriver.id) !== (lt.awaitingConsentDriver && lt.awaitingConsentDriver.id));
+          || ((j.awaitingConsentDriver && j.awaitingConsentDriver.id) !== (lt.awaitingConsentDriver && lt.awaitingConsentDriver.id))
+          || (j.arrived !== lt.arrived);
         if (changed) { await Store.pull(); Store.tell(); }
       }
     } catch (e) { }
     ridePollBusy = false;
   }
 }
+/* Active ride live GPS watcher for driver: posts { lat, lng } every 4 seconds to /api/rides/:id/location */
+let rideGpsWatchId = null, rideGpsRideId = null, rideGpsLastSent = 0;
+function syncDriverRideGps() {
+  if (Store.actor.role !== 'driver' || !Store.V || !Store.V.trips || !navigator.geolocation) {
+    if (rideGpsWatchId != null && navigator.geolocation) { try { navigator.geolocation.clearWatch(rideGpsWatchId); } catch (e) { } rideGpsWatchId = null; rideGpsRideId = null; }
+    return;
+  }
+  const active = Store.V.trips.find(t => ['accepted', 'arriving', 'arrived', 'riding'].includes(t.status));
+  if (!active) {
+    if (rideGpsWatchId != null) { try { navigator.geolocation.clearWatch(rideGpsWatchId); } catch (e) { } rideGpsWatchId = null; rideGpsRideId = null; }
+    return;
+  }
+  if (rideGpsRideId === active.id && rideGpsWatchId != null) return;
+  if (rideGpsWatchId != null) { try { navigator.geolocation.clearWatch(rideGpsWatchId); } catch (e) { } }
+  rideGpsRideId = active.id;
+  rideGpsWatchId = navigator.geolocation.watchPosition(pos => {
+    if (Date.now() - rideGpsLastSent < 4000) return;
+    rideGpsLastSent = Date.now();
+    fetch(`/api/rides/${encodeURIComponent(active.id)}/location`, {
+      method: 'POST',
+      headers: Object.assign({ 'Content-Type': 'application/json' }, Store.token ? { Authorization: 'Bearer ' + Store.token } : {}),
+      body: JSON.stringify({ lat: pos.coords.latitude, lng: pos.coords.longitude })
+    }).catch(() => { });
+  }, () => { }, { enableHighAccuracy: true, maximumAge: 3000, timeout: 10000 });
+}
+setInterval(syncDriverRideGps, 3000);
 setInterval(pollRidesNow, 2000);
 setInterval(() => {
   const el = $('#waitTimer');

@@ -1009,22 +1009,44 @@ async function api(req, res, url) {
     if (a.role === 'driver' && t.driverId !== a.id && t.status !== 'requested') throw { key: 'forbidden', code: 403 };
     if (checkRideTimeout(t, Date.now())) { write(); tell(); }
     const dr = (S.drivers || []).find(d => d.id === t.driverId);
+    const hasDrvLoc = isFinite(t.driverLat) && isFinite(t.driverLng);
+    const dropPt = Array.isArray(t.to) && t.to.length === 2 ? t.to : null;
+    const remainingKm = hasDrvLoc && dropPt ? +(ptDistKm([t.driverLat, t.driverLng], dropPt).toFixed(2)) : (t.remainingKm != null ? t.remainingKm : null);
+    const arrived = remainingKm != null ? remainingKm <= 0.08 : !!t.arrived;
     const out = Object.assign({}, t, {
       otp: a.role === 'driver' ? undefined : t.otp,
       startPin: a.role === 'driver' ? undefined : t.otp,
       waitTimeoutMs: WAIT_TIMEOUT_MS,
+      driverLat: hasDrvLoc ? t.driverLat : null,
+      driverLng: hasDrvLoc ? t.driverLng : null,
+      remainingKm,
+      arrived,
       driverPhone: dr && ['accepted', 'arriving', 'arrived', 'riding'].includes(t.status) ? dr.phone : null,
       card: dr ? Core.card(S, dr, Date.now()) : null
     });
     return send(res, 200, out);
   }
-  const rideActM = /^rides\/([^/]+)\/(accept|decline|start|complete|consent-driver|skip-driver)$/.exec(p);
+  const rideActM = /^rides\/([^/]+)\/(accept|decline|start|complete|consent-driver|skip-driver|location)$/.exec(p);
   if (rideActM && req.method === 'POST') {
     const a = who(req);
     const id = decodeURIComponent(rideActM[1]), actName = rideActM[2];
     const bRide = await body(req);
     const t = (S.trips || []).find(x => x.id === id);
     if (!t) return send(res, 404, { error: 'bad' });
+    if (actName === 'location') {
+      if (a.role !== 'driver' || t.driverId !== a.id) throw { key: 'forbidden', code: 403 };
+      const lat = Number(bRide.lat), lng = Number(bRide.lng);
+      if (!isFinite(lat) || !isFinite(lng)) return send(res, 400, { error: 'bad' });
+      t.driverLat = lat; t.driverLng = lng; t.locationUpdatedAt = Date.now();
+      const dr = (S.drivers || []).find(x => x.id === a.id);
+      if (dr) dr.gps = { lat, lon: lng, at: t.locationUpdatedAt, src: 'device' };
+      const dropPt = Array.isArray(t.to) && t.to.length === 2 ? t.to : null;
+      const remainingKm = dropPt ? +(ptDistKm([lat, lng], dropPt).toFixed(2)) : null;
+      const arrived = remainingKm != null ? remainingKm <= 0.08 : false;
+      t.remainingKm = remainingKm; t.arrived = arrived;
+      save(); tell();
+      return send(res, 200, { ok: true, id: t.id, driverLat: lat, driverLng: lng, locationUpdatedAt: t.locationUpdatedAt, remainingKm, arrived });
+    }
     if (actName === 'consent-driver' || actName === 'skip-driver') {
       if (a.role !== 'passenger' || t.passengerId !== a.id) throw { key: 'forbidden', code: 403 };
       if (t.status !== 'awaiting_rider_consent') return send(res, 409, { error: 'bad', status: t.status });
