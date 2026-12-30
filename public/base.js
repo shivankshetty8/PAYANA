@@ -59,7 +59,8 @@ const LOGO = '<svg width="34" height="34" viewBox="0 0 40 40" aria-hidden="true"
 /* sample portrait, drawn from the driver's number, used until a real photo is added */
 function face(o, s) {
   s = s || 52;
-  if (o && o.photo && /^(data:image\/|\/assets\/)/.test(o.photo)) return `<img class="face" src="${esc(o.photo)}" width="${s}" height="${s}" alt="${esc((o.name || '').trim())}">`;
+  const src = o && (o.photo || o.photoUrl);
+  if (src && /^(data:image\/|\/assets\/)/.test(src)) return `<img class="face" src="${esc(src)}" width="${s}" height="${s}" alt="${esc((o.name || '').trim())}">`;
   const rawName = (o && (o.name || o.kn || '')) || 'DR';
   const parts = String(rawName).trim().split(/\s+/).filter(Boolean);
   const init = (parts.length >= 2 ? parts[0][0] + parts[1][0] : rawName.slice(0, 2)).toUpperCase();

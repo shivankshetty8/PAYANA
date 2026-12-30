@@ -40,10 +40,10 @@ function attachSeededDocs(state) {
   state.drivers = (state.drivers || []).filter(d => !(d.id === 'D-0004' && (d.sample || d.phone === '5550010004' || d.name === 'Lakshmi R')));
   state.vehicles = (state.vehicles || []).filter(v => !(v.id === 'V-0004' && v.plate === 'KA-14-ZY-1148'));
   const META = {
-    'D-0001': { phone: '5550010001', owns: true, ownerName: null, ownerPhone: null },
-    'D-0002': { phone: '5550010004', owns: false, ownerName: 'Ramesh Shetty', ownerPhone: '9845044556' },
-    'D-0003': { phone: '5550010002', owns: false, ownerName: 'Suresh Gowda', ownerPhone: '9845011223' },
-    'D-0005': { phone: '5550010003', owns: true, ownerName: null, ownerPhone: null }
+    'D-0001': { phone: '5550010001', owns: true, ownerName: null, ownerPhone: null, photoUrl: '/assets/drivers/manjunath.png' },
+    'D-0002': { phone: '5550010004', owns: false, ownerName: 'Ramesh Shetty', ownerPhone: '9845044556', photoUrl: '/assets/drivers/ravi.png' },
+    'D-0003': { phone: '5550010002', owns: false, ownerName: 'Suresh Gowda', ownerPhone: '9845011223', photoUrl: '/assets/drivers/imran.png' },
+    'D-0005': { phone: '5550010003', owns: true, ownerName: null, ownerPhone: null, photoUrl: '/assets/drivers/prakash.png' }
   };
   (state.drivers || []).forEach(d => {
     const m = META[d.id];
@@ -66,7 +66,10 @@ function attachSeededDocs(state) {
       }
     }
     if (!(d.sample || /^D-000[1235]$/.test(d.id || ''))) return;
-    if (!d.photo || /\/D-0004\//.test(d.photo)) d.photo = `/assets/drivers/${d.id}/photo.svg`;
+    if (!d.photo || !/^data:image\//.test(d.photo)) {
+      d.photo = (m && m.photoUrl) || `/assets/drivers/${d.id}/photo.svg`;
+      d.photoUrl = d.photo;
+    }
     if (d.docs && d.docs.dl && !d.docs.dl.file) d.docs.dl.imageUrl = `/assets/drivers/${d.id}/dl.svg`;
     if (d.docs && d.docs.badge && !d.docs.badge.file) d.docs.badge.imageUrl = `/assets/drivers/${d.id}/psv_badge.svg`;
     const v = (state.vehicles || []).find(x => x.id === d.vehicleId);

@@ -101,8 +101,32 @@ function photoSvg(d) {
 </svg>`;
 }
 
-function dlSvg(d, v, issueDate, dob, addr) {
+const PORTRAIT_MAP = {
+  'D-0001': 'manjunath.png',
+  'D-0002': 'ravi.png',
+  'D-0003': 'imran.png',
+  'D-0005': 'prakash.png'
+};
+function loadPortraitUri(driverId) {
+  const file = PORTRAIT_MAP[driverId];
+  if (!file) return null;
+  const jpgPath = path.join(OUT_ROOT, file.replace(/\.png$/i, '.jpg'));
+  if (fs.existsSync(jpgPath)) return 'data:image/jpeg;base64,' + fs.readFileSync(jpgPath).toString('base64');
+  const p = path.join(OUT_ROOT, file);
+  if (!fs.existsSync(p)) return null;
+  return 'data:image/png;base64,' + fs.readFileSync(p).toString('base64');
+}
+
+function dlSvg(d, v, issueDate, dob, addr, portraitUri) {
   const init = initialsOf(d.name);
+  const photoBox = portraitUri
+    ? `<defs><clipPath id="dlPhotoClip"><rect x="38" y="166" width="124" height="152" rx="4"/></clipPath></defs>
+       <rect x="38" y="166" width="124" height="152" rx="4" fill="#E7E4DC"/>
+       <image href="${portraitUri}" x="38" y="166" width="124" height="152" preserveAspectRatio="xMidYMid slice" clip-path="url(#dlPhotoClip)"/>
+       <rect x="38" y="166" width="124" height="152" rx="4" fill="none" stroke="#BDB8AD" stroke-width="1.5"/>`
+    : `<rect x="38" y="166" width="124" height="152" rx="4" fill="#E7E4DC" stroke="#BDB8AD" stroke-width="1.5"/>
+       <text x="100" y="250" text-anchor="middle" font-size="40" font-weight="700" fill="#2B2B2B" letter-spacing="1">${esc(init)}</text>
+       <text x="100" y="302" text-anchor="middle" font-size="9.5" font-weight="700" fill="#5C5C5C" letter-spacing="0.8">RTO ID RECORD</text>`;
   const body = `
     <!-- Smart chip -->
     <rect x="38" y="104" width="60" height="44" rx="6" fill="#D8B65C" stroke="#9B7E32" stroke-width="1.2"/>
@@ -111,10 +135,8 @@ function dlSvg(d, v, issueDate, dob, addr) {
     <line x1="60" y1="104" x2="60" y2="148" stroke="#9B7E32" stroke-width="1"/>
     <line x1="78" y1="104" x2="78" y2="148" stroke="#9B7E32" stroke-width="1"/>
 
-    <!-- Monochrome ID portrait frame -->
-    <rect x="38" y="166" width="124" height="152" rx="4" fill="#E7E4DC" stroke="#BDB8AD" stroke-width="1.5"/>
-    <text x="100" y="250" text-anchor="middle" font-size="40" font-weight="700" fill="#2B2B2B" letter-spacing="1">${esc(init)}</text>
-    <text x="100" y="302" text-anchor="middle" font-size="9.5" font-weight="700" fill="#5C5C5C" letter-spacing="0.8">RTO ID RECORD</text>
+    <!-- ID portrait frame -->
+    ${photoBox}
 
     <!-- Primary fields -->
     <text x="190" y="118" class="lbl">Driving Licence Number</text>
@@ -375,12 +397,18 @@ function insuranceSvg(d, v, idx, issueDate) {
   return baseFrame('MOTOR INSURANCE POLICY', 'Commercial Three-Wheeler Passenger Carrying Package Policy', '#2A3F5F', body);
 }
 
-function psvBadgeSvg(d, v, issueDate) {
+function psvBadgeSvg(d, v, issueDate, portraitUri) {
   const init = initialsOf(d.name);
+  const badgePhoto = portraitUri
+    ? `<defs><clipPath id="psvPhotoClip"><rect x="38" y="108" width="128" height="156" rx="4"/></clipPath></defs>
+       <rect x="38" y="108" width="128" height="156" rx="4" fill="#E7E4DC"/>
+       <image href="${portraitUri}" x="38" y="108" width="128" height="156" preserveAspectRatio="xMidYMid slice" clip-path="url(#psvPhotoClip)"/>
+       <rect x="38" y="108" width="128" height="156" rx="4" fill="none" stroke="#BDB8AD" stroke-width="1.5"/>`
+    : `<rect x="38" y="108" width="128" height="156" rx="4" fill="#E7E4DC" stroke="#BDB8AD" stroke-width="1.5"/>
+       <text x="102" y="196" text-anchor="middle" font-size="42" font-weight="700" fill="#2B2B2B">${esc(init)}</text>
+       <text x="102" y="248" text-anchor="middle" font-size="9.5" font-weight="700" fill="#5C5C5C" letter-spacing="0.8">BADGE HOLDER</text>`;
   const body = `
-    <rect x="38" y="108" width="128" height="156" rx="4" fill="#E7E4DC" stroke="#BDB8AD" stroke-width="1.5"/>
-    <text x="102" y="196" text-anchor="middle" font-size="42" font-weight="700" fill="#2B2B2B">${esc(init)}</text>
-    <text x="102" y="248" text-anchor="middle" font-size="9.5" font-weight="700" fill="#5C5C5C" letter-spacing="0.8">BADGE HOLDER</text>
+    ${badgePhoto}
 
     <text x="196" y="128" class="lbl">Public Service Vehicle Badge No.</text>
     <text x="196" y="156" class="val-lg mono">${esc(d.docs.badge.no)}</text>
@@ -435,15 +463,16 @@ s.drivers.forEach((d, idx) => {
   if (!v) return;
   const dir = path.join(OUT_ROOT, d.id);
   fs.mkdirSync(dir, { recursive: true });
+  const portraitUri = loadPortraitUri(d.id);
   const files = {
     'photo.svg': photoSvg(d),
-    'dl.svg': dlSvg(d, v, issueDate, DOBS[idx % DOBS.length], DOCTORS_ADDRS[idx % DOCTORS_ADDRS.length]),
+    'dl.svg': dlSvg(d, v, issueDate, DOBS[idx % DOBS.length], DOCTORS_ADDRS[idx % DOCTORS_ADDRS.length], portraitUri),
     'rc.svg': rcSvg(d, v, idx, issueDate),
     'permit.svg': permitSvg(d, v, issueDate),
     'fc.svg': fcSvg(d, v, idx, inspectDate),
     'puc.svg': pucSvg(d, v, idx, testDate),
     'insurance.svg': insuranceSvg(d, v, idx, issueDate),
-    'psv_badge.svg': psvBadgeSvg(d, v, issueDate)
+    'psv_badge.svg': psvBadgeSvg(d, v, issueDate, portraitUri)
   };
   for (const [name, content] of Object.entries(files)) {
     fs.writeFileSync(path.join(dir, name), content, 'utf8');

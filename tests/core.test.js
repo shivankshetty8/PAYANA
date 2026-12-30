@@ -173,7 +173,7 @@ test('all 8 driver/vehicle documents can be uploaded and driver profile photo up
   assert.equal(ravi.lang, 'hi');
   assert.equal(ravi.photoStatus, 'pending');
   assert.equal(ravi.pendingPhoto, 'data:image/jpeg;base64,/9j/4AAQ');
-  assert.equal(Core.lookup(s, ravi.tuid, NOW).card.photo, '/assets/drivers/D-0002/photo.svg');
+  assert.equal(Core.lookup(s, ravi.tuid, NOW).card.photo, '/assets/drivers/ravi.png');
   fails('forbidden', () => act(s, RAVI, 'decidePhoto', { id: 'D-0002', ok: true }));
   act(s, O, 'decidePhoto', { id: 'D-0002', ok: true });
   assert.equal(ravi.photoStatus, 'approved');
