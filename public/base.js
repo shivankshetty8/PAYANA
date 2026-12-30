@@ -204,12 +204,12 @@ async function pdfPage(name, draw) {
 async function permitPdf(x, d, v, off) {
   await pdfPage(x.no + '.pdf', async (g, T, img, svg) => {
     g.fillStyle = '#0B2E63'; g.fillRect(0, 0, 1240, 190); T('Night duty permit', 80, 95, 52, 800, '#fff'); T('ರಾತ್ರಿ ಕರ್ತವ್ಯ ಪರವಾನಗಿ', 80, 150, 34, 600, '#C4CCDA'); T(x.no, 860, 110, 36, 800, '#fff');
-    g.fillStyle = '#E9EEF7'; g.fillRect(0, 190, 1240, 54); T('Hackathon prototype with sample data. Not issued by Shivamogga Traffic Police.', 80, 226, 24, 600, '#0B2E63');
+    g.fillStyle = '#E9EEF7'; g.fillRect(0, 190, 1240, 54); T('Official Payana digital permit record. Verify live status via QR.', 80, 226, 24, 600, '#0B2E63');
     const rows = [['Driver', 'ಚಾಲಕ', d.name + (d.kn ? '  ' + d.kn : '')], ['SMG number', 'ಎಸ್‌ಎಂಜಿ ಸಂಖ್ಯೆ', d.smg || ''], ['ID', 'ಐಡಿ', Core.idCode(d)], ['Auto', 'ಆಟೋ', v ? v.plate + ', ' + v.model : ''], ['Valid from', 'ಆರಂಭ', x.from], ['Valid to', 'ಅಂತ್ಯ', x.to], ['Hours', 'ಸಮಯ', x.hours], ['Area', 'ಪ್ರದೇಶ', x.area || 'Shivamogga city'], ['Approved by', 'ಅನುಮೋದಿಸಿದವರು', (x.by || '') + (x.decidedAt ? ', ' + Core.dateStr(x.decidedAt) + ' ' + Core.hm(x.decidedAt) : '')]]; let y = 330;
     rows.forEach(r => { T(r[0], 80, y, 26, 600, '#56647A'); T(r[1], 80, y + 32, 21, 400, '#56647A'); const e = T(r[2], 330, y + 12, 30, 700, '#0A1B33', 480); y = Math.max(y + 90, e + 74); });
     const q = await svg(qrSvg(codeUrl(x.code || x.id))); if (q) g.drawImage(q, 860, 300, 300, 300); T('Scan to check live status', 870, 640, 23, 600); T('ಸ್ಥಿತಿ ನೋಡಲು ಸ್ಕ್ಯಾನ್ ಮಾಡಿ', 880, 674, 22, 400); T(x.code || '', 905, 722, 30, 800);
     T('Conditions', 80, 1210, 30, 800); let z = 1258; ['Charge only the approved fare. Night rate applies in the hours above.', 'Carry the licence, badge, RC, FC, insurance, permit and PUC.', 'This permit is for this driver with this auto only. It stops if the auto changes.', 'Unpaid challans beyond the limit stop renewal.'].forEach((s, i) => { z = T((i + 1) + '. ' + s, 80, z, 25, 400, '#2B3A52', 1060) + 42; });
-    if (x.sign) { T('Applicant signature', 80, 1480, 23, 600, '#56647A'); const si = x.sign.img && await img(x.sign.img); if (si) g.drawImage(si, 80, 1494, 300, 100); else T(d.name + ' (OTP confirmed, demo)', 80, 1534, 27, 700); }
+    if (x.sign) { T('Applicant signature', 80, 1480, 23, 600, '#56647A'); const si = x.sign.img && await img(x.sign.img); if (si) g.drawImage(si, 80, 1494, 300, 100); else T(d.name + ' (OTP confirmed)', 80, 1534, 27, 700); }
     T('Check value: ' + (x.hash || ''), 80, 1660, 22, 400, '#56647A'); T('If the QR status differs from this paper, the QR status is right.', 80, 1696, 22, 600, '#56647A');
   });
 }

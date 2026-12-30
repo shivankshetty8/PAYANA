@@ -63,8 +63,9 @@ function maps() {
     if (k === 'stands') Maps.mount(el, k, o => { drawStands(o); if (!o.b) { o.b = 1; o.map.on('click', e => { if (ui.newStand) { ui.nsAt = [e.latlng.lat, e.latlng.lng]; ui.sheet = 'stand'; render(); } }); } });
     if (k === 'book') Maps.mount(el, k, o => {
       drawStands(o, F('bs', 'rly'), s => { if (ui.pickHome || ui.pickTo) return pickAt([s.lat, s.lon]); ui.f.bs = s.id; ui.f.ba = ''; render(); });
-      if (ui.f.bh) L_.marker(ui.f.bh, { icon: Maps.dot('me', L('Your place', 'ನಿಮ್ಮ ಸ್ಥಳ')), zIndexOffset: 2500 }).addTo(o.g);
-      if (ui.dest) L_.marker([ui.dest.lat, ui.dest.lon], { icon: Maps.dot('', ui.dest.id ? sn(ui.dest) : nm(ui.dest)), zIndexOffset: 2500 }).addTo(o.g);
+      if (ui.pickupPt) L_.marker(ui.pickupPt, { icon: Maps.dot('pickup', L('Pickup', 'ಪಿಕಪ್')), zIndexOffset: 2500 }).addTo(o.g);
+      else if (ui.f.bh) L_.marker(ui.f.bh, { icon: Maps.dot('pickup', L('Pickup', 'ಪಿಕಪ್')), zIndexOffset: 2500 }).addTo(o.g);
+      if (ui.dest) L_.marker([ui.dest.lat, ui.dest.lon], { icon: Maps.dot('drop', ui.dest.id ? sn(ui.dest) : nm(ui.dest)), zIndexOffset: 2500 }).addTo(o.g);
       if (ui.pv) Maps.line(o, ui.pv);
       const sig = F('bs', 'rly') + (ui.dest ? ui.dest.lat : '') + (ui.f.bh || ''); if (o.sig !== sig) { o.sig = sig; const s = stand(F('bs', 'rly')); if (ui.pv) o.map.fitBounds(L_.latLngBounds(ui.pv), { padding: [46, 46], maxZoom: 15.5, animate: false }); else if (o.once) o.map.setView([s.lat, s.lon], Math.max(14, o.map.getZoom()), { animate: false }); o.once = 1; }
       if (!o.b) { o.b = 1; o.map.on('click', e => { if (ui.pickHome || ui.pickTo) pickAt([e.latlng.lat, e.latlng.lng]); }); }
@@ -72,7 +73,7 @@ function maps() {
     if (k === 'trip' || k === 'dtrip') Maps.mount(el, k, o => {
       const t = k === 'trip' ? cur() : (Store.V.trips || []).find(x => LIVE.includes(x.status)); if (!t || !t.path) return; const s = stand(t.standId);
       Maps.line(o, t.path);
-      L_.marker(t.from, { icon: Maps.dot('me') }).addTo(o.g); L_.marker(t.to, { icon: Maps.dot('', toName(t)) }).addTo(o.g);
+      L_.marker(t.from, { icon: Maps.dot('pickup', L('Pickup', 'ಪಿಕಪ್')) }).addTo(o.g); L_.marker(t.to, { icon: Maps.dot('drop', toName(t)) }).addTo(o.g);
       if (!o.ap || o.tid !== t.id + t.driverId) { const c = t.card || {}, h = stand(c.standId) || s, far = Core.crow([h.lat, h.lon], t.from) > .15 ? [h.lat, h.lon] : [t.from[0] + .0035, t.from[1] - .0042]; o.ap = Core.route(far, t.from).path; o.tid = t.id + t.driverId; o.map.fitBounds(L_.latLngBounds(t.path.concat(o.ap)), { padding: [40, 40], maxZoom: 15.5, animate: false }); }
       o.car = L_.marker(o.ap[0], { icon: Maps.car(), zIndexOffset: 3000 }).addTo(o.g); o.trip = t; moveCar(o);
     });
@@ -117,9 +118,20 @@ setInterval(async () => {
 /* ---------- events ---------- */
 document.addEventListener('click', e => { const el = e.target.closest('[data-a]'); if (!el || el.disabled) return; if (el.matches('input[type=checkbox]')) return; const f = A[el.dataset.a]; if (f) { if (el.dataset.dial !== '112') e.preventDefault(); f(el); } });
 document.addEventListener('change', e => { const el = e.target; if (el.matches('input[type=checkbox][data-a]')) { const f = A[el.dataset.a]; if (f) f(el); return; } if (el.dataset.file) { const f = el.files[0]; if (f) Promise.resolve(FILE[el.dataset.file](f, el)).catch(x => toast(errText(x), 1)); el.value = ''; return; } if (el.dataset.f) { ui.f[el.dataset.f] = el.type === 'checkbox' ? el.checked : el.value; if (el.dataset.f === 'bd') { delete ui.f.bpt; } if (el.dataset.f === 'bs') ui.f.ba = ''; if (el.tagName === 'SELECT' || el.type === 'date') render(); } });
-const LIVEIN = ['q', 'ov', 'rtext', 'ct', 'wt', 'nw', 'cp', 'rplate']; let typeT;
+const LIVEIN = ['q', 'ov', 'rtext', 'ct', 'wt', 'nw', 'cp', 'rplate']; let typeT, geoT;
 document.addEventListener('input', e => {
   const el = e.target;
+  if (el.id === 'b_geo') {
+    const q = el.value.trim();
+    clearTimeout(geoT);
+    if (q.length < 2) { ui.geoHits = []; return; }
+    geoT = setTimeout(async () => {
+      try {
+        const res = await Store.geocode(q);
+        if (F('b_geo').trim() === q) { ui.geoHits = res.results || []; render(); }
+      } catch (err) { }
+    }, 280);
+  }
   if (el.id === 'lid' && ui.role !== 'police') {
     const v = el.value.trim();
     const msg = /[^\d]/.test(v) ? L('Mobile number must contain digits only (no letters or symbols).', 'ಮೊಬೈಲ್ ಸಂಖ್ಯೆಯಲ್ಲಿ ಅಂಕಿಗಳು ಮಾತ್ರ ಇರಬೇಕು.') : '';

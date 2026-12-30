@@ -158,13 +158,15 @@ async function routeCalc(b) {
         const props = feat && feat.properties;
         const geom = feat && feat.geometry;
         if (props && isFinite(props.distance)) {
-          const km = Math.round(props.distance / 100) / 10;
-          const durationMin = isFinite(props.time) ? Math.max(1, Math.round(props.time / 60)) : Math.max(2, Math.round(km / 22 * 60));
+          const distance = Math.round(props.distance);
+          const duration = isFinite(props.time) ? Math.round(props.time) : Math.max(60, Math.round(distance / 6));
+          const km = Math.round(distance / 100) / 10;
+          const durationMin = Math.max(1, Math.round(duration / 60));
           let rawPts = [];
           if (geom && geom.type === 'LineString' && Array.isArray(geom.coordinates)) rawPts = geom.coordinates;
           else if (geom && geom.type === 'MultiLineString' && Array.isArray(geom.coordinates)) rawPts = geom.coordinates.flat();
           const path = rawPts.length ? rawPts.map(([lon, lat]) => [+lat.toFixed(5), +lon.toFixed(5)]) : [from, to];
-          return { km, durationMin, path, source: 'geoapify' };
+          return { km, durationMin, distance, duration, geometry: geom || null, path, source: 'geoapify' };
         }
       }
     } catch (e) { console.error('Geoapify route failed, falling back:', e.message); }
@@ -192,12 +194,13 @@ async function geocodePlace(b) {
   const q = String((b && b.query) || '').trim(); if (!q) return { results: [], source: 'local' };
   if (GEOAPIFY_KEY && typeof fetch === 'function') {
     try {
-      const url = `https://api.geoapify.com/v1/geocode/search?text=${encodeURIComponent(q + ', Shivamogga, Karnataka, India')}&filter=rect:75.48,13.86,75.66,14.00&limit=6&apiKey=${encodeURIComponent(GEOAPIFY_KEY)}`;
+      const url = `https://api.geoapify.com/v1/geocode/autocomplete?text=${encodeURIComponent(q)}&bias=proximity:75.5681,13.9299&format=json&limit=6&apiKey=${encodeURIComponent(GEOAPIFY_KEY)}`;
       const r = await fetch(url);
       if (r.ok) {
         const j = await r.json();
-        if (Array.isArray(j.features) && j.features.length) {
-          return { results: j.features.map(x => { const p = x.properties || {}; const label = p.formatted || p.name || q; return { en: label, kn: label, lat: p.lat, lon: p.lon }; }).filter(x => isFinite(x.lat) && isFinite(x.lon)), source: 'geoapify' };
+        const rows = Array.isArray(j.results) ? j.results : [];
+        if (rows.length) {
+          return { results: rows.map(p => { const label = p.formatted || p.name || q; return { en: label, kn: label, lat: p.lat, lon: p.lon, city: p.city || '', suburb: p.suburb || '' }; }).filter(x => isFinite(x.lat) && isFinite(x.lon)), source: 'geoapify' };
         }
       }
     } catch (e) { console.error('Geoapify geocode failed, falling back:', e.message); }
@@ -283,7 +286,7 @@ async function api(req, res, url) {
       }
     }
     const next = structuredClone(S), out = Core.apply(next, a, b.type, payload, { now: Date.now() }); S = next; save();
-    if (String(b.type).startsWith('register')) { out.actor = { role: out.role, id: out.id }; out.token = session(out.actor); }
+    if (String(b.type).startsWith('register')) { out.actor = { role: out.role, id: out.id }; out.token = session(out.actor); write(); }
     if (b.type === 'eraseMe') { for (const [k, s] of sessions) if (s.actor.id === a.id) sessions.delete(k); setTimeout(() => { write(); }, 0); }
     if (b.type === 'saveUser') for (const [k, s] of sessions) { const u = S.users.find(x => x.id === s.actor.id); if (u && !u.active) sessions.delete(k); }
     send(res, 200, out); return tell();
@@ -302,7 +305,7 @@ http.createServer(async (req, res) => {
     res.writeHead(200, { 'Content-Type': TYPE[path.extname(f)] || 'application/octet-stream', 'Cache-Control': /\.(webp|woff2)$/.test(f) ? 'public, max-age=86400' : 'no-cache' }); fs.createReadStream(f).pipe(res);
   } catch (e) { if (!e.key) console.error(e); if (!res.headersSent) send(res, e.code >= 400 ? e.code : 400, { error: e.key || 'bad' }); }
 }).listen(PORT, () => {
-  console.log('Payana is running: http://localhost:' + PORT + (DEMO ? '  (demo mode: login codes show on screen)' : ''));
+  console.log('Payana is running: http://localhost:' + PORT);
   if (supabase.configured) {
     supabase.loadState().then(buf => {
       if (buf) {
