@@ -232,6 +232,27 @@ async function api(req, res, url) {
   const p = url.pathname.replace(/^\/api\//, ''), ip = req.headers['true-client-ip'] || (req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.socket.remoteAddress;
   if (p === 'ping') return send(res, 200, { sari: true, ai: !!GEMINI_KEY, maps: !!(GEOAPIFY_KEY || MAPS_KEY), mapsProvider: GEOAPIFY_KEY ? 'geoapify' : MAPS_KEY ? 'google' : 'local', sms: !!(SMS_URL && SMS_KEY), supabase: supabase.configured });
   if (p === 'db-status') { limit('db|' + ip, 60, 6e4); return send(res, 200, await supabase.checkStatus()); }
+  const tm = /^tiles\/(\d{1,2})\/(\d{1,7})\/(\d{1,7})$/.exec(p);
+  if (tm) {
+    const [, z, x, y] = tm;
+    if (+z > 20) return send(res, 400, { error: 'bad' });
+    const urls = [];
+    if (GEOAPIFY_KEY) urls.push(`https://maps.geoapify.com/v1/tile/osm-bright/${z}/${x}/${y}@2x.png?apiKey=${encodeURIComponent(GEOAPIFY_KEY)}`);
+    urls.push(`https://tile.openstreetmap.org/${z}/${x}/${y}.png`);
+    for (const u of urls) {
+      try {
+        const ac = new AbortController(); const t = setTimeout(() => ac.abort(), 6000);
+        const r = await fetch(u, { headers: { 'User-Agent': 'Payana/1.0 (Shivamogga auto app)' }, signal: ac.signal });
+        clearTimeout(t);
+        if (r.ok) {
+          const buf = Buffer.from(await r.arrayBuffer());
+          res.writeHead(200, { 'Content-Type': r.headers.get('content-type') || 'image/png', 'Cache-Control': 'public, max-age=86400' });
+          return res.end(buf);
+        }
+      } catch (e) { }
+    }
+    res.writeHead(502); return res.end('Tile unavailable');
+  }
   if (p === 'events') {
     const cnt = liveByIp.get(ip) || 0; if (cnt >= 10) return send(res, 429, { error: 'slow' });
     liveByIp.set(ip, cnt + 1);

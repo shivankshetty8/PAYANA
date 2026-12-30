@@ -223,12 +223,12 @@ const Maps = {
   mount(el, key, draw) {
     let o = this.m[key];
     if (!o) {
-      const div = document.createElement('div'); el.append(div); const B = Core.GEO.bounds, map = L_.map(div, { zoomControl: true, minZoom: 12, maxZoom: 18, maxBounds: B, maxBoundsViscosity: 1, zoomSnap: .25, attributionControl: true });
+      const div = document.createElement('div'); el.append(div); const map = L_.map(div, { zoomControl: true, minZoom: 11, maxZoom: 19, zoomSnap: .25, attributionControl: true });
       o = this.m[key] = { div, map, g: L_.layerGroup(), names: L_.layerGroup() }; map.attributionControl.setPrefix('');
-      L_.tileLayer('map/t/{z}/{x}/{y}.webp', { tileSize: 1024, minNativeZoom: 13, maxNativeZoom: 16, bounds: B, keepBuffer: 3, attribution: '<a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a>' }).addTo(map);
-      const z = () => { const n = map.getZoom(); div.dataset.z = n < 13.25 ? 1 : n < 14.75 ? 2 : n < 15.75 ? 3 : 4; if (o.redraw) o.redraw(); }; map.on('zoomend', z); o.names.addTo(map); o.g.addTo(map); map.setView([13.9345, 75.5735], 13.5, { animate: false }); z();
+      L_.tileLayer('/api/tiles/{z}/{x}/{y}', { maxZoom: 19, tileSize: 256, keepBuffer: 3, attribution: 'Powered by <a href="https://www.geoapify.com/" target="_blank" rel="noopener">Geoapify</a> | <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>' }).addTo(map);
+      const z = () => { const n = map.getZoom(); div.dataset.z = n < 13.25 ? 1 : n < 14.75 ? 2 : n < 15.75 ? 3 : 4; if (o.redraw) o.redraw(); }; map.on('zoomend', z); o.g.addTo(map); map.setView([13.9299, 75.5681], 14.5, { animate: false }); z();
     } else el.append(o.div);
-    if (o.lang !== LANG) { o.lang = LANG; o.names.clearLayers(); Core.GEO.labels.forEach(l => L_.marker([l[2], l[3]], { interactive: false, keyboard: false, zIndexOffset: -900, icon: L_.divIcon({ className: 'ml ml-' + l[4], html: `<span>${esc(L(l[0], l[1]))}</span>`, iconSize: [0, 0] }) }).addTo(o.names)); }
+    o.lang = LANG;
     o.map.invalidateSize(false); o.redraw = null; o.g.clearLayers(); draw(o); return o;
   },
   dot(cls, name, left) { return L_.divIcon({ className: '', html: `<div class="dot ${cls}"></div>${name ? `<span class="dname ${left ? 'l' : ''}">${esc(name)}</span>` : ''}`, iconSize: [20, 20], iconAnchor: [10, 10] }); },
