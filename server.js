@@ -369,6 +369,41 @@ function syncSupabase(state, buf) {
     if (sbDirty) { sbDirty = false; try { syncSupabase(S, seal(S)); } catch (e) { } }
   });
 }
+function normalizePhone(phone) {
+  let d = String(phone || '').replace(/\D/g, '');
+  if (d.length === 12 && d.startsWith('91')) d = d.slice(2);
+  else if (d.length === 11 && d.startsWith('0')) d = d.slice(1);
+  return d;
+}
+function findAccountByPhone(state, rawPhone) {
+  const np = normalizePhone(rawPhone);
+  if (!np || np.length < 10) return null;
+  const u = (state.users || []).find(x => x.active !== false && normalizePhone(x.phone) === np);
+  if (u) return { actor: { role: u.role, id: u.id }, user: u, phone: u.phone };
+  const dr = (state.drivers || []).find(x => normalizePhone(x.phone) === np);
+  if (dr) return { actor: { role: 'driver', id: dr.id }, user: dr, phone: dr.phone };
+  const pa = (state.passengers || []).find(x => normalizePhone(x.phone) === np);
+  if (pa) return { actor: { role: 'passenger', id: pa.id }, user: pa, phone: pa.phone };
+  return null;
+}
+async function persistNow() {
+  if (timer) { clearTimeout(timer); timer = null; }
+  const buf = seal(S);
+  fs.writeFileSync(FILE + '.tmp', buf, { mode: 0o600 });
+  fs.renameSync(FILE + '.tmp', FILE);
+  if (supabase.configured) {
+    try { await supabase.syncAll(S, buf, Core); } catch (e) { console.error('Supabase immediate sync failed:', e.message); }
+  }
+}
+function logAuthAudit(actor, phone, actName) {
+  const now = Date.now();
+  const ist = new Date(now).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' });
+  S.audit = Array.isArray(S.audit) ? S.audit : [];
+  const prev = S.audit.length ? S.audit[S.audit.length - 1].hash : '0';
+  const entry = { n: S.audit.length + 1, at: now, loginAt: ist, act: actName, who: actor.id, userId: actor.id, role: actor.role, phone: normalizePhone(phone) || phone, prev };
+  entry.hash = h(JSON.stringify(entry));
+  S.audit.push(entry);
+}
 function write() { if (timer) { clearTimeout(timer); timer = null; } const buf = seal(S); fs.writeFileSync(FILE + '.tmp', buf, { mode: 0o600 }); fs.renameSync(FILE + '.tmp', FILE); syncSupabase(S, buf); }
 function save() { clearTimeout(timer); timer = setTimeout(write, 300); }
 function backup() { const b = path.join(DIR, 'backups'); fs.mkdirSync(b, { recursive: true }); fs.writeFileSync(path.join(b, 'state-' + new Date().toISOString().slice(0, 13).replace(/\D/g, '') + '.enc'), seal(S), { mode: 0o600 }); fs.readdirSync(b).sort().slice(0, -48).forEach(f => fs.unlinkSync(path.join(b, f))); }
@@ -965,22 +1000,72 @@ async function api(req, res, url) {
   if (p === 'track') { limit('trk|' + ip, 30, 6e4); return send(res, 200, Core.track(S, url.searchParams.get('id')) || {}); }
   if (req.method !== 'POST' && req.method !== 'PATCH') return send(res, 404, { error: 'bad' });
   const b = await body(req);
+  if (p === 'auth/signup') {
+    limit('su|' + ip, 20, 6e4);
+    const np = normalizePhone(b.phone || b.id);
+    if (!/^[5-9]\d{9}$/.test(np)) return send(res, 400, { error: 'badPhone', message: 'Enter a valid 10-digit mobile number.' });
+    const existing = findAccountByPhone(S, np);
+    if (existing) {
+      return send(res, 200, { exists: true, actor: existing.actor, message: 'Account already exists for this phone number. Please Log In.' });
+    }
+    const role = b.role === 'driver' ? 'driver' : 'passenger';
+    const next = structuredClone(S), now = Date.now();
+    const actType = role === 'driver' ? 'registerDriver' : 'registerPassenger';
+    const payload = Object.assign({}, b, { phone: np, ok: b.ok !== false, dpdp: b.dpdp !== false });
+    const out = Core.apply(next, { role: 'public' }, actType, payload, { now });
+    S = next;
+    const actor = { role: out.role, id: out.id };
+    logAuthAudit(actor, np, 'signup');
+    await persistNow(); tell();
+    return send(res, 201, { ok: true, exists: false, actor, token: session(actor) });
+  }
+  if (p === 'auth/login') {
+    limit('li|' + ip, 30, 6e4);
+    const rawId = String(b.phone || b.id || '').trim();
+    const np = normalizePhone(rawId);
+    let found = np.length === 10 ? findAccountByPhone(S, np) : null;
+    if (!found && /^[A-Za-z0-9-]+$/.test(rawId)) {
+      const u = (S.users || []).find(x => x.id === rawId.toUpperCase() && x.active !== false);
+      if (u) found = { actor: { role: u.role, id: u.id }, user: u, phone: u.phone };
+    }
+    if (!found) return send(res, 404, { error: 'notFound', message: 'No account found for this phone number. Please Sign Up first.' });
+    logAuthAudit(found.actor, found.phone, 'login');
+    await persistNow();
+    return send(res, 200, { ok: true, actor: found.actor, token: session(found.actor), profile: { id: found.user.id, name: found.user.name, role: found.actor.role } });
+  }
   if (p === 'otp') {
     if (!b.dpdp) throw { key: 'needConsent', code: 400 };
-    const normId = b.role === 'police' ? String(b.id || '').trim().toUpperCase() : String(b.id || '').trim();
-    limit('otp|' + ip, 20, 6e4); limit('otp|' + b.role + '|' + normId, 5, 6e4);
-    const x = Core.login(S, b.role, normId), c = String(crypto.randomInt(100000, 1000000));
-    otps.set(b.role + '|' + normId, { c: h(c), actor: x.actor, till: Date.now() + 3e5, n: 0, dpdpAt: Date.now(), dpdpVer: Core.TERMS }); await sendSms(x.phone, 'Payana code: ' + c); return send(res, 200, { to: '••••• •' + String(x.phone).slice(-4), demo: DEMO ? c : undefined });
+    const rawId = String(b.id || '').trim();
+    const np = normalizePhone(rawId);
+    const isPhone = np.length === 10 && /^[5-9]\d{9}$/.test(np);
+    const normId = isPhone ? np : rawId.toUpperCase();
+    limit('otp|' + ip, 20, 6e4); limit('otp|' + normId, 5, 6e4);
+    let x = isPhone ? findAccountByPhone(S, np) : null;
+    if (!x) {
+      if (b.role === 'police' && !isPhone) x = Core.login(S, 'police', normId);
+      else if (isPhone) return send(res, 404, { error: 'notFound', message: 'No account found for this phone number. Please Sign Up first.' });
+      else x = Core.login(S, b.role, normId);
+    }
+    const c = String(crypto.randomInt(100000, 1000000));
+    otps.set(normId, { c: h(c), actor: x.actor, phone: x.phone, till: Date.now() + 3e5, n: 0, dpdpAt: Date.now(), dpdpVer: Core.TERMS });
+    otps.set(b.role + '|' + rawId, otps.get(normId));
+    await sendSms(x.phone, 'Payana code: ' + c);
+    return send(res, 200, { to: '••••• •' + String(x.phone).slice(-4), demo: DEMO ? c : undefined, resolvedRole: x.actor.role });
   }
   if (p === 'verify') {
-    const normId = b.role === 'police' ? String(b.id || '').trim().toUpperCase() : String(b.id || '').trim();
-    const k = b.role + '|' + normId, o = otps.get(k); if (!o || o.till < Date.now() || o.n >= 5) { otps.delete(k); throw { key: 'slow' }; }
-    if (!crypto.timingSafeEqual(Buffer.from(o.c), Buffer.from(h(String(b.code).trim())))) { o.n++; throw { key: 'badCode' }; } otps.delete(k);
+    const rawId = String(b.id || '').trim();
+    const np = normalizePhone(rawId);
+    const normId = (np.length === 10 && /^[5-9]\d{9}$/.test(np)) ? np : rawId.toUpperCase();
+    const k = otps.has(normId) ? normId : (b.role + '|' + rawId);
+    const o = otps.get(k); if (!o || o.till < Date.now() || o.n >= 5) { otps.delete(k); throw { key: 'slow' }; }
+    if (!crypto.timingSafeEqual(Buffer.from(o.c), Buffer.from(h(String(b.code).trim())))) { o.n++; throw { key: 'badCode' }; }
+    otps.delete(normId); otps.delete(b.role + '|' + rawId);
     if (o.dpdpAt) {
       if (o.actor.role === 'passenger') { const u = S.passengers.find(x => x.id === o.actor.id); if (u) { u.dpdpAt = o.dpdpAt; u.dpdpVer = o.dpdpVer; } }
       else if (o.actor.role === 'driver') { const u = S.drivers.find(x => x.id === o.actor.id); if (u) { u.dpdpAt = o.dpdpAt; u.dpdpVer = o.dpdpVer; } }
-      save();
     }
+    logAuthAudit(o.actor, o.phone || normId, 'login');
+    await persistNow();
     return send(res, 200, { actor: o.actor, token: session(o.actor), dpdpAt: o.dpdpAt, dpdpVer: o.dpdpVer });
   }
   if (p === 'route') { limit('rt|' + ip, 120, 6e4); return send(res, 200, await routeCalc(b || {})); }
@@ -1112,7 +1197,7 @@ async function api(req, res, url) {
         write();
       }
     }
-    if (String(b.type).startsWith('register')) { out.actor = { role: out.role, id: out.id }; out.token = session(out.actor); write(); }
+    if (String(b.type).startsWith('register')) { out.actor = { role: out.role, id: out.id }; out.token = session(out.actor); logAuthAudit(out.actor, payload.phone || '', 'signup'); await persistNow(); }
     if (b.type === 'eraseMe') { for (const [k, s] of sessions) if (s.actor.id === a.id) sessions.delete(k); setTimeout(() => { write(); }, 0); }
     if (b.type === 'saveUser') for (const [k, s] of sessions) { const u = S.users.find(x => x.id === s.actor.id); if (u && !u.active) sessions.delete(k); }
     send(res, 200, out); return tell();

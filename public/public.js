@@ -127,7 +127,7 @@ A.otp = async () => {
   if (ui.mode === 'up') { if (!F('jname').trim()) return toast(errText({ key: 'needName' }), 1); if (!F('ok')) return toast(errText({ key: 'needConsent' }), 1); }
   ui.dpdpErr = '';
   try { ui.otp = await Store.otp(ui.role, val, ui.mode === 'in' ? !!F('dpdp') : !!F('ok')); ui.f.lcode = ''; render(); }
-  catch (e) { if (e.key === 'badPhone' || e.key === 'noBadge') { ui.lidErr = errText(e); render(); } else toast(errText(e), 1); }
+  catch (e) { if (e.key === 'badPhone' || e.key === 'noBadge' || e.key === 'notFound') { ui.lidErr = errText(e); render(); } else toast(errText(e), 1); }
 };
 A.otpBack = () => { ui.otp = null; render(); };
 A.verify = async () => {
