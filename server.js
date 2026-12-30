@@ -735,6 +735,23 @@ async function api(req, res, url) {
     return send(res, 200, await reverseGeocode(lat, lon));
   }
   if (p === 'lookup') { limit('look|' + ip, 120, 6e4); return send(res, 200, Core.lookup(S, url.searchParams.get('c'), Core.clock(S, Date.now()))); }
+  if (p === 'rides/incoming' && req.method === 'GET') {
+    const a = who(req); if (a.role !== 'driver') throw { key: 'forbidden', code: 403 };
+    const rides = (S.trips || []).filter(t => t.status === 'requested' && !(t.declinedBy || []).includes(a.id)).map(t => {
+      const pa = (S.passengers || []).find(x => x.id === t.passengerId);
+      const st = (S.stands || []).find(s => s.id === t.standId);
+      return {
+        id: t.id, status: t.status, createdAt: t.createdAt || new Date(t.at || Date.now()).toISOString(),
+        pickup: t.fromName === 'home' ? 'Pinned Pickup' : (st ? st.en : t.fromName),
+        drop: t.toName || 'Destination',
+        distanceKm: t.fare ? t.fare.km : 0,
+        fare: t.fare ? t.fare.total : 0,
+        passengerName: t.riderInfo ? t.riderInfo.name : (pa ? pa.name : (t.walkin || 'Passenger')),
+        passengerPhone: t.riderInfo ? t.riderInfo.phone : (pa ? pa.phone : '')
+      };
+    });
+    return send(res, 200, { rides });
+  }
   const rideGetM = /^rides\/([^/]+)$/.exec(p);
   if (rideGetM && req.method === 'GET') {
     const a = who(req); if (a.role === 'public') throw { key: 'forbidden', code: 403 };
@@ -742,7 +759,7 @@ async function api(req, res, url) {
     const t = (S.trips || []).find(x => x.id === id);
     if (!t) return send(res, 404, { error: 'bad' });
     if (a.role === 'passenger' && t.passengerId !== a.id) throw { key: 'forbidden', code: 403 };
-    if (a.role === 'driver' && t.driverId !== a.id) throw { key: 'forbidden', code: 403 };
+    if (a.role === 'driver' && t.driverId !== a.id && t.status !== 'requested') throw { key: 'forbidden', code: 403 };
     const dr = (S.drivers || []).find(d => d.id === t.driverId);
     const out = Object.assign({}, t, {
       otp: a.role === 'driver' ? undefined : t.otp,
@@ -757,7 +774,35 @@ async function api(req, res, url) {
     const a = who(req); if (a.role !== 'driver') throw { key: 'forbidden', code: 403 };
     const id = decodeURIComponent(rideActM[1]), actName = rideActM[2];
     const bRide = await body(req);
-    const doMap = { accept: 'accept', decline: 'decline', start: 'start', complete: 'end' };
+    const t = (S.trips || []).find(x => x.id === id);
+    if (!t) return send(res, 404, { error: 'bad' });
+    if (actName === 'accept') {
+      if (t.status !== 'requested') return send(res, 409, { error: 'autoGone', status: t.status });
+      const d = (S.drivers || []).find(x => x.id === a.id);
+      if (!d) return send(res, 404, { error: 'bad' });
+      const v = (S.vehicles || []).find(x => x.id === d.vehicleId) || { id: t.vehicleId, plate: t.expect ? t.expect.plate : '', code: '' };
+      t.status = 'accepted';
+      t.driverId = d.id;
+      t.vehicleId = v.id;
+      t.driverName = d.name;
+      t.driverPhone = d.phone;
+      t.driverPlate = v.plate;
+      t.driverPhoto = d.photo || d.photoUrl || null;
+      t.startPin = t.otp;
+      t.expect = { code: Core.idCode(d), auto: v.code, plate: v.plate, name: d.name, smg: d.smg };
+      t.log = t.log || [];
+      t.log.push({ at: Date.now(), st: 'accepted', by: d.id });
+      d.online = true;
+      write(); tell();
+      return send(res, 200, { ok: true, id: t.id, status: t.status, driverId: d.id, startPin: t.startPin });
+    }
+    if (actName === 'decline') {
+      t.declinedBy = Array.isArray(t.declinedBy) ? t.declinedBy : [];
+      if (!t.declinedBy.includes(a.id)) t.declinedBy.push(a.id);
+      write(); tell();
+      return send(res, 200, { ok: true, id: t.id, declinedBy: t.declinedBy });
+    }
+    const doMap = { start: 'start', complete: 'end' };
     const next = structuredClone(S);
     const out = Core.apply(next, a, 'tripStep', { id, do: doMap[actName], otp: bRide.startPin || bRide.otp }, { now: Date.now() });
     S = next; write(); tell();

@@ -195,17 +195,60 @@ function startGpsWatch() {
 }
 /* Auto-refresh "Check the fare" every 60 seconds so Day/Night flips automatically at 22:00 and 05:00 IST */
 setInterval(() => { if ($('#farebox')) soft(); }, 60000);
-/* Poll every 2 seconds for explicit driver accept (Passenger waiting) and incoming requests (Driver dashboard) */
+/* Poll every 2 seconds for incoming rides (Driver) and ride acceptance (Passenger) with cache-busting */
 let ridePollBusy = false;
-setInterval(async () => {
+async function pollRidesNow() {
   if (ridePollBusy || Store.mode !== 'server' || !Store.V || !Store.V.me) return;
-  const isPassWait = Store.actor.role === 'passenger' && liveTrip() && liveTrip().status === 'requested';
-  const isDrv = Store.actor.role === 'driver';
-  if (!isPassWait && !isDrv) return;
-  ridePollBusy = true;
-  try { await Store.pull(); Store.tell(); } catch (e) { }
-  ridePollBusy = false;
-}, 2000);
+  const auth = Store.token ? { Authorization: 'Bearer ' + Store.token } : {};
+  if (Store.actor.role === 'driver') {
+    ridePollBusy = true;
+    try {
+      const r = await fetch('/api/rides/incoming?t=' + Date.now(), { cache: 'no-store', headers: auth });
+      if (r.ok) {
+        const j = await r.json();
+        const prev = JSON.stringify(ui.incomingRides || []), next = JSON.stringify(j.rides || []);
+        ui.incomingRides = j.rides || [];
+        if (prev !== next) render();
+      }
+    } catch (e) { }
+    ridePollBusy = false;
+    return;
+  }
+  const lt = Store.actor.role === 'passenger' && liveTrip();
+  if (lt && lt.status === 'requested') {
+    ridePollBusy = true;
+    try {
+      const r = await fetch(`/api/rides/${encodeURIComponent(lt.id)}?t=${Date.now()}`, { cache: 'no-store', headers: auth });
+      if (r.ok) {
+        const j = await r.json();
+        if (j.status && j.status !== 'requested') { await Store.pull(); Store.tell(); }
+      }
+    } catch (e) { }
+    ridePollBusy = false;
+  }
+}
+setInterval(pollRidesNow, 2000);
+A.incAccept = async el => {
+  const id = el.dataset.v;
+  try {
+    const r = await fetch(`/api/rides/${encodeURIComponent(id)}/accept`, { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, Store.token ? { Authorization: 'Bearer ' + Store.token } : {}), body: '{}' });
+    const j = await r.json().catch(() => ({}));
+    if (r.status === 409) { toast(L('Another driver already accepted this ride.', 'ಬೇರೆ ಚಾಲಕರು ಈಗಾಗಲೇ ಒಪ್ಪಿದ್ದಾರೆ.'), 1); ui.incomingRides = (ui.incomingRides || []).filter(x => x.id !== id); return render(); }
+    if (!r.ok) return toast(errText({ key: j.error || 'bad' }), 1);
+    ui.incomingRides = (ui.incomingRides || []).filter(x => x.id !== id);
+    ui.sub = 'dhome';
+    await Store.pull(); Store.tell();
+    toast(L('Ride accepted! Call or navigate to pickup.', 'ಸವಾರಿ ಒಪ್ಪಲಾಗಿದೆ!'));
+  } catch (e) { toast(errText({ key: 'net' }), 1); }
+};
+A.incDecline = async el => {
+  const id = el.dataset.v;
+  try {
+    await fetch(`/api/rides/${encodeURIComponent(id)}/decline`, { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, Store.token ? { Authorization: 'Bearer ' + Store.token } : {}), body: '{}' });
+    ui.incomingRides = (ui.incomingRides || []).filter(x => x.id !== id);
+    render();
+  } catch (e) { toast(errText({ key: 'net' }), 1); }
+};
 /* ---------- live auto animation (NEVER auto-accepts rides; driver must explicitly accept) ---------- */
 let ticking = false;
 setInterval(async () => {
