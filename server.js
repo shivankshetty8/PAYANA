@@ -304,6 +304,30 @@ function populateFullDataset(state) {
     }
   });
 
+  // Backfill anonymous refs (ANON-CASE-XXXX) & Formal Police Notices for all existing seeded disputes
+  (state.cases || []).forEach(c => {
+    if (!c.anonRef) { c.anonRef = 'ANON-CASE-' + String(c.id).replace(/\D/g, '').padStart(4, '0'); c.isAnonymous = true; c.complainantLabel = 'Anonymous Passenger'; changed = true; }
+    if (c.driverId && c.kind !== 'sos' && !state.notes.some(n => n.formalNotice && n.caseId === c.id && n.to === c.driverId)) {
+      const chN = (state.challans || []).filter(x => x.driverId === c.driverId).length;
+      const csN = (state.cases || []).filter(x => x.driverId === c.driverId && x.kind !== 'sos').length;
+      state.notes.push({
+        id: 'N-FN-' + c.id,
+        to: c.driverId,
+        sender: 'Shivamogga Traffic Police',
+        subject: `Formal Dispute Notice — Case ${c.anonRef}`,
+        en: `Category: ${c.incidentType || c.kind} | Vehicle: ${c.plate || '-'} | Date: ${Core.dateStr(c.at)} ${Core.hm(c.at)} IST | Raised by: Anonymous Passenger. Summary: "${String(c.text || '').slice(0, 220)}". Total offences/disputes on record: ${chN + csN}. Please comply with Traffic Police guidelines.`,
+        kn: `ವಿಧ: ${c.incidentType || c.kind} | ವಾಹನ: ${c.plate || '-'} | ದೂರುದಾರರು: ಅನಾಮಧೇಯ ಪ್ರಯಾಣಿಕರು.`,
+        at: c.at,
+        go: 'dhome',
+        formalNotice: true,
+        warning: true,
+        anonRef: c.anonRef,
+        caseId: c.id,
+        offenceCount: chN + csN
+      });
+      changed = true;
+    }
+  });
   // Trigger initial strike/warning notices once for drivers with offences if inbox is empty
   if (!state.notes.some(n => n.escalation || n.warning)) {
     const off = Core.offenderStats(state, now);

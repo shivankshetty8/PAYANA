@@ -507,9 +507,22 @@ const ACT = {
     const t = p.tripId && by(s.trips, p.tripId); if (t) mine(a, t, 'passengerId'); const text = clip(p.text, 600), plate = clip(p.plate, 16).toUpperCase().trim();
     const sg = suggest(s, text), auto = sg.kind, kind = KINDS.includes(p.kind) ? p.kind : auto; need(t || plate || text.length > 4, 'needText');
     const v = t ? by(s.vehicles, t.vehicleId) : s.vehicles.find(x => x.plate.replace(/\W/g, '') === plate.replace(/\W/g, '')), d = t ? by(s.drivers, t.driverId) : v && s.drivers.find(x => x.vehicleId === v.id);
-    const c = openCase(s, { kind: !d && plate && kind === 'other' ? 'unregistered' : kind, auto, autoBy: sg.by, tripId: t ? t.id : null, passengerId: a.role === 'passenger' ? a.id : null, driverId: d ? d.id : null, plate: v ? v.plate : plate, standId: t ? t.standId : null, text, photo: clip(p.photo, 60000) || null, channel: p.channel === 'whatsapp' ? 'whatsapp' : 'app' }, now);
+    const c = openCase(s, { kind: !d && plate && kind === 'other' ? 'unregistered' : kind, auto, autoBy: sg.by, tripId: t ? t.id : null, passengerId: a.role === 'passenger' ? a.id : null, driverId: d ? d.id : null, plate: v ? v.plate : plate, standId: t ? t.standId : null, text, photo: clip(p.photo, 60000) || null, channel: p.channel === 'whatsapp' ? 'whatsapp' : 'app', isAnonymous: true }, now);
+    c.anonRef = 'ANON-CASE-' + String(c.id).replace(/\D/g, '').padStart(4, '0');
+    c.complainantLabel = 'Anonymous Passenger';
     if (t && kind === 'overcharge') { const paid = Math.max(0, Math.min(5000, +p.paid || 0)); c.approved = t.fare.total; c.paid = paid; c.excess = Math.max(0, paid - t.fare.total); }
-    notify(s, 'police', 'New complaint ' + c.id, 'ಹೊಸ ದೂರು ' + c.id, now, 'cases'); return { id: c.id, kind: c.kind };
+    notify(s, 'police', `New anonymous complaint ${c.anonRef} (${c.kind}) — ${c.plate || 'Unregistered'}`, `ಹೊಸ ಅನಾಮಧೇಯ ದೂರು ${c.anonRef}`, now, 'cases');
+    if (d) {
+      const chCount = (s.challans || []).filter(x => x.driverId === d.id).length;
+      const csCount = (s.cases || []).filter(x => x.driverId === d.id && x.kind !== 'sos').length;
+      const totalCount = chCount + csCount;
+      const subject = `Formal Dispute Notice — Case ${c.anonRef}`;
+      const bodyEn = `Category: ${c.kind} | Vehicle: ${c.plate || '-'} | Date: ${dateStr(now)} ${hm(now)} IST | Raised by: Anonymous Passenger. Summary: "${clip(text, 220)}". Total offences/disputes on record: ${totalCount}. Please comply with Traffic Police guidelines and respond if summoned.`;
+      const bodyKn = `ವಿಧ: ${c.kind} | ವಾಹನ: ${c.plate || '-'} | ದಿನಾಂಕ: ${dateStr(now)} | ದೂರುದಾರರು: ಅನಾಮಧೇಯ ಪ್ರಯಾಣಿಕರು. ಒಟ್ಟು ದೂರು/ಚಲನ್: ${totalCount}. ದಯವಿಟ್ಟು ಸಂಚಾರ ಪೊಲೀಸ್ ನಿಯಮ ಪಾಲಿಸಿ.`;
+      notify(s, d.id, bodyEn, bodyKn, now, 'dhome', { formalNotice: true, warning: true, sender: 'Shivamogga Traffic Police', subject, anonRef: c.anonRef, caseId: c.id, offenceCount: totalCount });
+      if (totalCount >= 3) issueOffenceStrike(s, d.id, `Dispute ${c.anonRef} (${c.kind}) — reached ${totalCount} total offences/disputes`, now);
+    }
+    return { id: c.id, anonRef: c.anonRef, kind: c.kind, isAnonymous: true };
   }],
   sos: ['passenger', (s, a, p, now) => {
     const t = p.tripId && by(s.trips, p.tripId); if (t) mine(a, t, 'passengerId');
