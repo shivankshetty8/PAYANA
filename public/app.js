@@ -66,6 +66,7 @@ function maps() {
       if (ui.pickupPt) L_.marker(ui.pickupPt, { icon: Maps.dot('pickup', L('Pickup', 'ಪಿಕಪ್')), zIndexOffset: 2500 }).addTo(o.g);
       else if (ui.f.bh) L_.marker(ui.f.bh, { icon: Maps.dot('pickup', L('Pickup', 'ಪಿಕಪ್')), zIndexOffset: 2500 }).addTo(o.g);
       if (ui.dest) L_.marker([ui.dest.lat, ui.dest.lon], { icon: Maps.dot('drop', ui.dest.id ? sn(ui.dest) : nm(ui.dest)), zIndexOffset: 2500 }).addTo(o.g);
+      if (ui.myGps) L_.marker(ui.myGps, { icon: L_.divIcon({ className: '', html: '<div class="me-gps-dot"></div>', iconSize: [16, 16], iconAnchor: [8, 8] }), zIndexOffset: 2700, title: L('Your current location', 'ನಿಮ್ಮ ಪ್ರಸ್ತುತ ಸ್ಥಳ') }).addTo(o.g);
       if (ui.pv) Maps.line(o, ui.pv);
       const sig = F('bs', 'rly') + (ui.dest ? ui.dest.lat : '') + (ui.f.bh || ''); if (o.sig !== sig) { o.sig = sig; const s = stand(F('bs', 'rly')); if (ui.pv) o.map.fitBounds(L_.latLngBounds(ui.pv), { padding: [46, 46], maxZoom: 15.5, animate: false }); else if (o.once) o.map.setView([s.lat, s.lon], Math.max(14, o.map.getZoom()), { animate: false }); o.once = 1; }
       if (!o.b) {
@@ -102,6 +103,40 @@ function maps() {
     });
   });
 }
+A.useMyLoc = el => {
+  const mode = el.dataset.v === 'drop' ? 'drop' : 'pickup';
+  ui.gpsErr = '';
+  if (!navigator.geolocation) {
+    ui.gpsErr = L("Allow location access or tap 'Pick on map'", "ಸ್ಥಳ ಅನುಮತಿ ನೀಡಿ ಅಥವಾ 'ನಕ್ಷೆಯಲ್ಲಿ ಆರಿಸಿ' ಒತ್ತಿ.");
+    return render();
+  }
+  toast(L('Detecting your current location…', 'ನಿಮ್ಮ ಪ್ರಸ್ತುತ ಸ್ಥಳ ಪಡೆಯುತ್ತಿದೆ…'));
+  navigator.geolocation.getCurrentPosition(async pos => {
+    const lat = pos.coords.latitude, lon = pos.coords.longitude;
+    if (!(lat >= 13.82 && lat <= 14.05 && lon >= 75.45 && lon <= 75.70)) {
+      ui.gpsErr = L('You appear to be outside Shivamogga — please pick a Shivamogga location on the map.', 'ನೀವು ಶಿವಮೊಗ್ಗದ ಹೊರಗಿದ್ದೀರಿ — ದಯವಿಟ್ಟು ನಕ್ಷೆಯಲ್ಲಿ ಶಿವಮೊಗ್ಗ ಸ್ಥಳ ಆಯ್ಕೆ ಮಾಡಿ.');
+      return render();
+    }
+    ui.myGps = [lat, lon];
+    let label = `Current Location (${lat.toFixed(4)}, ${lon.toFixed(4)})`;
+    try { const rg = await Store.reverseGeocode(lat, lon); if (rg && rg.label) label = rg.label; } catch (e) { }
+    if (mode === 'pickup') {
+      ui.f.bh = [lat, lon];
+      ui.f.pickupLabel = label;
+      const ns = Core.nearestStandInfo({ stands: Store.V.stands }, [lat, lon]);
+      if (ns.stand) { ui.f.bs = ns.stand.id; ui.f.ba = ''; }
+    } else {
+      ui.f.bpt = [lat, lon]; ui.f.bd = ''; ui.f.b_geo = label;
+    }
+    render();
+    const o = Maps.m.book;
+    if (o && o.map) o.map.setView([lat, lon], 16, { animate: true });
+    toast(L('Location set: ', 'ಸ್ಥಳ ನಿಗದಿ: ') + label);
+  }, () => {
+    ui.gpsErr = L("Allow location access or tap 'Pick on map'", "ಸ್ಥಳ ಅನುಮತಿ ನೀಡಿ ಅಥವಾ 'ನಕ್ಷೆಯಲ್ಲಿ ಆರಿಸಿ' ಒತ್ತಿ.");
+    render();
+  }, { enableHighAccuracy: true, timeout: 10000 });
+};
 A.mapPick = async el => {
   const mode = el.dataset.v === 'pickup' ? 'pickup' : 'drop';
   ui.pickMode = mode; ui.pickHome = 0; ui.pickTo = 0;
@@ -281,9 +316,9 @@ document.addEventListener('input', e => {
     geoT = setTimeout(async () => {
       try {
         const res = await Store.geocode(q);
-        if (F('b_geo').trim() === q) { ui.geoHits = res.results || []; render(); }
+        if (F('b_geo').trim() === q) { ui.geoHits = res.results || []; ui.geoHint = res.hint || ''; render(); }
       } catch (err) { }
-    }, 280);
+    }, 300);
   }
   if (el.id === 'lid' && ui.role !== 'police') {
     const v = el.value.trim();

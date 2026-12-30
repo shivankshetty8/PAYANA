@@ -557,18 +557,23 @@ async function routeCalc(b) {
   const r = Core.route(from, to), km = Math.round(r.km * 10) / 10;
   return { km, durationMin: Math.max(2, Math.round(km / 22 * 60)), path: r.path, source: 'local' };
 }
+const SHIVAMOGGA_BOUNDS = { minLon: 75.45, minLat: 13.82, maxLon: 75.70, maxLat: 14.05 };
+const inShivamogga = (lat, lon) => isFinite(lat) && isFinite(lon) && lat >= SHIVAMOGGA_BOUNDS.minLat && lat <= SHIVAMOGGA_BOUNDS.maxLat && lon >= SHIVAMOGGA_BOUNDS.minLon && lon <= SHIVAMOGGA_BOUNDS.maxLon;
 async function geocodePlace(b) {
-  const q = String((b && b.query) || '').trim(); if (!q) return { results: [], source: 'local' };
+  const q = String((b && (b.query || b.q)) || '').trim(); if (!q) return { results: [], source: 'local' };
+  const OUTSIDE_HINT = 'Payana currently operates only within Shivamogga.';
   if (GEOAPIFY_KEY && typeof fetch === 'function') {
     try {
-      const url = `https://api.geoapify.com/v1/geocode/autocomplete?text=${encodeURIComponent(q)}&bias=proximity:75.5681,13.9299&format=json&limit=6&apiKey=${encodeURIComponent(GEOAPIFY_KEY)}`;
+      const url = `https://api.geoapify.com/v1/geocode/autocomplete?text=${encodeURIComponent(q)}&filter=rect:75.45,13.82,75.70,14.05&bias=proximity:75.5681,13.9299&format=json&limit=6&apiKey=${encodeURIComponent(GEOAPIFY_KEY)}`;
       const r = await fetch(url);
       if (r.ok) {
         const j = await r.json();
         const rows = Array.isArray(j.results) ? j.results : [];
-        if (rows.length) {
-          return { results: rows.map(p => { const label = p.formatted || p.name || q; return { en: label, kn: label, lat: p.lat, lon: p.lon, city: p.city || '', suburb: p.suburb || '' }; }).filter(x => isFinite(x.lat) && isFinite(x.lon)), source: 'geoapify' };
-        }
+        const filtered = rows
+          .filter(p => inShivamogga(+p.lat, +p.lon))
+          .map(p => { const label = p.formatted || p.name || q; return { en: label, kn: label, lat: +p.lat, lon: +p.lon, city: p.city || 'Shivamogga', suburb: p.suburb || '' }; });
+        if (filtered.length) return { results: filtered, source: 'geoapify' };
+        return { results: [], hint: OUTSIDE_HINT, source: 'geoapify' };
       }
     } catch (e) { console.error('Geoapify geocode failed, falling back:', e.message); }
   }
@@ -578,16 +583,18 @@ async function geocodePlace(b) {
       const r = await fetch(url);
       if (r.ok) {
         const j = await r.json();
-        if (Array.isArray(j.results) && j.results.length) {
-          return { results: j.results.slice(0, 5).map(x => ({ en: x.formatted_address, kn: x.formatted_address, lat: x.geometry.location.lat, lon: x.geometry.location.lng })), source: 'maps_api' };
-        }
+        const filtered = (Array.isArray(j.results) ? j.results : [])
+          .filter(x => x.geometry && x.geometry.location && inShivamogga(x.geometry.location.lat, x.geometry.location.lng))
+          .slice(0, 5)
+          .map(x => ({ en: x.formatted_address, kn: x.formatted_address, lat: x.geometry.location.lat, lon: x.geometry.location.lng }));
+        if (filtered.length) return { results: filtered, source: 'maps_api' };
       }
     } catch (e) { console.error('Maps geocode failed, falling back to local places:', e.message); }
   }
   const lq = q.toLowerCase();
   const pool = [...Core.GEO.stands, ...Core.GEO.places];
-  const matches = pool.filter(x => (x.en || '').toLowerCase().includes(lq) || (x.kn || '').toLowerCase().includes(lq)).slice(0, 6);
-  return { results: matches.map(x => ({ id: x.id || null, en: x.en, kn: x.kn, lat: x.lat, lon: x.lon, virtual: !!x.virtual })), source: 'local' };
+  const matches = pool.filter(x => inShivamogga(x.lat, x.lon) && ((x.en || '').toLowerCase().includes(lq) || (x.kn || '').toLowerCase().includes(lq))).slice(0, 6);
+  return { results: matches.map(x => ({ id: x.id || null, en: x.en, kn: x.kn, lat: x.lat, lon: x.lon, virtual: !!x.virtual })), hint: matches.length ? undefined : OUTSIDE_HINT, source: 'local' };
 }
 
 async function reverseGeocode(lat, lon) {
@@ -728,6 +735,10 @@ async function api(req, res, url) {
       police: (S.users || []).filter(u => u.role === 'officer' && u.active).map(u => ({ id: u.id, name: u.name, badgeId: u.id, station: u.station })),
       admin: (S.users || []).filter(u => u.role === 'admin' && u.active).map(u => ({ id: u.id, name: u.name, badgeId: u.id, station: u.station }))
     });
+  }
+  if (p === 'geocode' && req.method === 'GET') {
+    limit('gc|' + ip, 60, 6e4);
+    return send(res, 200, await geocodePlace({ query: url.searchParams.get('q') || url.searchParams.get('query') || '' }));
   }
   if (p === 'reverse-geocode') {
     limit('rg|' + ip, 120, 6e4);
