@@ -339,7 +339,7 @@ function newTrip(s, p, now, extra) {
   const deadheadFrom = home ? (drvStand ? [drvStand.lat, drvStand.lon] : [st.lat, st.lon]) : (drvStand && drvStand.id !== st.id && crow([drvStand.lat, drvStand.lon], [st.lat, st.lon]) > 0.2 ? [drvStand.lat, drvStand.lon] : null);
   const v = vehOf(s, d), f = fare(s, { standId: st.id, from, to: p.to, homeFrom: deadheadFrom, kmOverride: p.kmOverride, pathOverride: p.pathOverride, durationMin: p.durationMin, homeKmOverride: p.homeKmOverride, at: now }), path = f.path; delete f.path;
   const tid = nid(s, 'TR', 5);
-  const t = Object.assign({ id: tid, at: now, standId: st.id, driverId: d.id, vehicleId: v.id, from, to: p.to, fromName: home ? 'home' : st.id, toName: clip(p.toName, 80), women: !!p.women, forOther: !!riderInfo, riderInfo, fare: f, path,
+  const t = Object.assign({ id: tid, at: now, standId: st.id, driverId: d.id, vehicleId: v.id, from, to: p.to, fromName: home ? 'home' : st.id, toName: clip(p.toName, 80), women: !!p.women, forOther: !!riderInfo, riderInfo, fare: f, path, routeSteps: Array.isArray(p.stepsOverride) ? p.stepsOverride.slice(0, 40) : [],
     status: 'requested', otp: String(1000 + parseInt(sha256(now + '|' + d.id + '|' + tid).slice(0, 6), 16) % 9000), expect: { code: idCode(d), auto: v.code, plate: v.plate, name: d.name, smg: d.smg }, consent: flags.hasFlags ? { at: now, flags } : null, gps: d.gps || null, log: [{ at: now, st: 'requested' }] }, extra);
   s.trips.unshift(t);
   if (flags.hasFlags && consentRisks) {

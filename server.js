@@ -166,7 +166,13 @@ async function routeCalc(b) {
           if (geom && geom.type === 'LineString' && Array.isArray(geom.coordinates)) rawPts = geom.coordinates;
           else if (geom && geom.type === 'MultiLineString' && Array.isArray(geom.coordinates)) rawPts = geom.coordinates.flat();
           const path = rawPts.length ? rawPts.map(([lon, lat]) => [+lat.toFixed(5), +lon.toFixed(5)]) : [from, to];
-          return { km, durationMin, distance, duration, geometry: geom || null, path, source: 'geoapify' };
+          const leg = props.legs && props.legs[0];
+          const steps = leg && Array.isArray(leg.steps) ? leg.steps.map(st => ({
+            name: (st.name || (st.instruction && st.instruction.text) || '').slice(0, 80),
+            distance: Math.round(st.distance || 0),
+            time: Math.round(st.time || 0)
+          })).filter(st => st.name).slice(0, 40) : [];
+          return { km, durationMin, distance, duration, geometry: geom || null, path, steps, source: 'geoapify' };
         }
       }
     } catch (e) { console.error('Geoapify route failed, falling back:', e.message); }
@@ -237,7 +243,7 @@ async function api(req, res, url) {
     const [, z, x, y] = tm;
     if (+z > 20) return send(res, 400, { error: 'bad' });
     const urls = [];
-    if (GEOAPIFY_KEY) urls.push(`https://maps.geoapify.com/v1/tile/osm-bright/${z}/${x}/${y}@2x.png?apiKey=${encodeURIComponent(GEOAPIFY_KEY)}`);
+    if (GEOAPIFY_KEY) urls.push(`https://maps.geoapify.com/v1/tile/osm-carto/${z}/${x}/${y}@2x.png?apiKey=${encodeURIComponent(GEOAPIFY_KEY)}`);
     urls.push(`https://tile.openstreetmap.org/${z}/${x}/${y}.png`);
     for (const u of urls) {
       try {
@@ -302,7 +308,7 @@ async function api(req, res, url) {
         const st = Core.by(S.stands, payload.standId);
         const fromPt = payload.home && isFinite(payload.home[0]) ? payload.home : (st ? [st.lat, st.lon] : null);
         if (fromPt && Array.isArray(payload.to) && payload.to.length === 2) {
-          try { const rt = await routeCalc({ from: fromPt, to: payload.to }); payload.kmOverride = rt.km; payload.pathOverride = rt.path; payload.durationMin = rt.durationMin; } catch (e) { }
+          try { const rt = await routeCalc({ from: fromPt, to: payload.to }); payload.kmOverride = rt.km; payload.pathOverride = rt.path; payload.durationMin = rt.durationMin; payload.stepsOverride = rt.steps || []; } catch (e) { }
         }
       }
     }

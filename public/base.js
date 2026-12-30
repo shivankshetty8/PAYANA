@@ -245,7 +245,7 @@ const Maps = {
       const div = document.createElement('div'); el.append(div); const map = L_.map(div, { zoomControl: true, minZoom: 11, maxZoom: 19, zoomSnap: .25, attributionControl: true });
       o = this.m[key] = { div, map, g: L_.layerGroup(), names: L_.layerGroup() }; map.attributionControl.setPrefix('');
       L_.tileLayer('/api/tiles/{z}/{x}/{y}', { maxZoom: 19, tileSize: 256, keepBuffer: 3, attribution: 'Powered by <a href="https://www.geoapify.com/" target="_blank" rel="noopener">Geoapify</a> | <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>' }).addTo(map);
-      const z = () => { const n = map.getZoom(); div.dataset.z = n < 13.25 ? 1 : n < 14.75 ? 2 : n < 15.75 ? 3 : 4; if (o.redraw) o.redraw(); }; map.on('zoomend', z); o.g.addTo(map); map.setView([13.9299, 75.5681], 14.5, { animate: false }); z();
+      const z = () => { const n = map.getZoom(); div.dataset.z = n < 13.25 ? 1 : n < 14.75 ? 2 : n < 15.75 ? 3 : 4; if (o.redraw) o.redraw(); }; map.on('zoomend', z); o.g.addTo(map); map.setView([13.9299, 75.5681], 15.5, { animate: false }); z();
     } else el.append(o.div);
     o.lang = LANG;
     o.map.invalidateSize(false); o.redraw = null; o.g.clearLayers(); draw(o); return o;

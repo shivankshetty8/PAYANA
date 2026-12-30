@@ -74,12 +74,50 @@ function maps() {
       const t = k === 'trip' ? cur() : (Store.V.trips || []).find(x => LIVE.includes(x.status)); if (!t || !t.path) return; const s = stand(t.standId);
       Maps.line(o, t.path);
       L_.marker(t.from, { icon: Maps.dot('pickup', L('Pickup', 'ಪಿಕಪ್')) }).addTo(o.g); L_.marker(t.to, { icon: Maps.dot('drop', toName(t)) }).addTo(o.g);
-      if (!o.ap || o.tid !== t.id + t.driverId) { const c = t.card || {}, h = stand(c.standId) || s, far = Core.crow([h.lat, h.lon], t.from) > .15 ? [h.lat, h.lon] : [t.from[0] + .0035, t.from[1] - .0042]; o.ap = Core.route(far, t.from).path; o.tid = t.id + t.driverId; o.map.fitBounds(L_.latLngBounds(t.path.concat(o.ap)), { padding: [40, 40], maxZoom: 15.5, animate: false }); }
-      o.car = L_.marker(o.ap[0], { icon: Maps.car(), zIndexOffset: 3000 }).addTo(o.g); o.trip = t; moveCar(o);
+      if (!o.ap || o.tid !== t.id + t.driverId) { const c = t.card || {}, h = stand(c.standId) || s, far = Core.crow([h.lat, h.lon], t.from) > .15 ? [h.lat, h.lon] : [t.from[0] + .0035, t.from[1] - .0042]; o.ap = Core.route(far, t.from).path; o.tid = t.id + t.driverId; o.map.fitBounds(L_.latLngBounds(t.path.concat(o.ap)), { padding: [46, 46], maxZoom: 16, animate: false }); }
+      if (!o.dragBound) { o.dragBound = 1; o.map.on('dragstart', () => { ui.followAuto = false; }); }
+      o.car = L_.marker(o.ap[0], { icon: Maps.car(), zIndexOffset: 3000 }).addTo(o.g); o.trip = t; o.kind = k; moveCar(o);
     });
   });
 }
-function moveCar(o) { const t = o.trip; if (!t || !o.car) return; const l = t.log[t.log.length - 1], k = Store.now() - l.at, p = t.status === 'riding' ? Maps.along(t.path, Math.min(.97, k / DUR.riding)) : t.status === 'arrived' ? t.from : t.status === 'arriving' ? Maps.along(o.ap, Math.min(1, k / DUR.arriving)) : o.ap[0]; if (p) o.car.setLatLng(p); }
+A.recenter = () => {
+  ui.followAuto = true;
+  const o = Maps.m.trip;
+  if (o && o.car && o.map) o.map.setView(o.car.getLatLng(), 16, { animate: true });
+};
+function moveCar(o) {
+  const t = o.trip; if (!t || !o.car) return;
+  const l = t.log[t.log.length - 1], k = Store.now() - l.at;
+  const frac = t.status === 'riding' ? Math.min(.97, k / DUR.riding) : t.status === 'arriving' ? Math.min(1, k / DUR.arriving) : 0;
+  const p = t.status === 'riding' ? Maps.along(t.path, frac) : t.status === 'arrived' ? t.from : t.status === 'arriving' ? Maps.along(o.ap, frac) : o.ap[0];
+  if (p) {
+    o.car.setLatLng(p);
+    if (o.kind === 'trip' && ui.followAuto !== false && o.div && o.div.isConnected) {
+      try { o.map.setView(p, Math.max(15.5, Math.min(16.5, o.map.getZoom())), { animate: false }); } catch (e) { }
+    }
+  }
+  if (o.kind === 'trip') {
+    const txtEl = $('#liveEtaTxt'), roadEl = $('#liveEtaRoad');
+    if (txtEl) {
+      if (t.status === 'arrived') {
+        txtEl.textContent = L('Driver has arrived at pickup', 'ಚಾಲಕರು ಪಿಕಪ್ ಸ್ಥಳದಲ್ಲಿದ್ದಾರೆ');
+      } else if (t.status === 'riding') {
+        const remKm = Math.max(0.1, +((t.fare.km || 1) * (1 - frac)).toFixed(1));
+        const remMin = Math.max(1, Math.round((t.fare.durationMin || Math.max(2, remKm * 3)) * (1 - frac)));
+        txtEl.textContent = L(`Reaching ${toName(t)} in ${remMin} min (${remKm} km)`, `${toName(t)}: ${remMin} ನಿಮಿಷ (${remKm} ಕಿ.ಮೀ)`);
+      } else {
+        const apKm = o.ap && o.ap.length > 1 ? Math.max(0.1, Core.crow(o.ap[0], t.from) * 1.25) : 0.9;
+        const remKm = Math.max(0.1, +(apKm * (1 - frac)).toFixed(1));
+        const remMin = Math.max(1, Math.round(Math.max(1, remKm * 3.2)));
+        txtEl.textContent = L(`Arriving in ${remMin} min (${remKm} km)`, `${remMin} ನಿಮಿಷದಲ್ಲಿ ಬರುತ್ತಿದೆ (${remKm} ಕಿ.ಮೀ)`);
+      }
+    }
+    if (roadEl && t.routeSteps && t.routeSteps.length) {
+      const idx = Math.min(t.routeSteps.length - 1, Math.floor(frac * t.routeSteps.length));
+      roadEl.textContent = 'via ' + t.routeSteps[idx].name;
+    }
+  }
+}
 function pickAt(p) { if (ui.pickHome) { ui.f.bh = p; ui.pickHome = 0; const c = counts(); let b = null; Store.V.stands.filter(s => s.open && c[s.id]).forEach(s => { const d = Core.crow(p, [s.lat, s.lon]); if (!b || d < b[1]) b = [s.id, d]; }); if (b) ui.f.bs = b[0]; ui.f.ba = ''; } else { ui.f.bpt = p; ui.f.bd = ''; ui.pickTo = 0; } render(); }
 
 /* ---------- live GPS tracking for drivers (always on while logged in / on duty, device GPS with demo fallback) ---------- */
