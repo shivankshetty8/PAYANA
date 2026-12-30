@@ -635,6 +635,23 @@ async function api(req, res, url) {
     return;
   }
   if (p === 'state') { limit('st|' + ip, 300, 6e4); return send(res, 200, Core.view(S, who(req))); }
+  if (p === 'demo-accounts') {
+    if (!DEMO) throw { key: 'forbidden', code: 403 };
+    limit('da|' + ip, 60, 6e4);
+    const veh = id => (S.vehicles || []).find(v => v.id === id);
+    const offMap = {};
+    (Core.offenderStats(S, Date.now()).drivers || []).forEach(x => { offMap[x.driverId] = x; });
+    return send(res, 200, {
+      passengers: (S.passengers || []).map(x => ({ id: x.id, name: x.name, kn: x.kn, phone: x.phone })),
+      drivers: (S.drivers || []).map(d => {
+        const v = veh(d.vehicleId), o = offMap[d.id] || { totalOffences: 0, strikes: 0 };
+        const noticeCount = (S.notes || []).filter(n => n.to === d.id).length;
+        return { id: d.id, name: d.name, kn: d.kn, phone: d.phone, plate: v ? v.plate : '-', uidType: d.uid ? 'UID' : 'TUID', photo: d.photo || d.photoUrl || null, offenceCount: o.totalOffences, strikes: o.strikes, noticeCount };
+      }),
+      police: (S.users || []).filter(u => u.role === 'officer' && u.active).map(u => ({ id: u.id, name: u.name, badgeId: u.id, station: u.station })),
+      admin: (S.users || []).filter(u => u.role === 'admin' && u.active).map(u => ({ id: u.id, name: u.name, badgeId: u.id, station: u.station }))
+    });
+  }
   if (p === 'reverse-geocode') {
     limit('rg|' + ip, 120, 6e4);
     const lat = parseFloat(url.searchParams.get('lat')), lon = parseFloat(url.searchParams.get('lon'));
@@ -742,6 +759,13 @@ async function api(req, res, url) {
     if (b.type === 'eraseMe') { for (const [k, s] of sessions) if (s.actor.id === a.id) sessions.delete(k); setTimeout(() => { write(); }, 0); }
     if (b.type === 'saveUser') for (const [k, s] of sessions) { const u = S.users.find(x => x.id === s.actor.id); if (u && !u.active) sessions.delete(k); }
     send(res, 200, out); return tell();
+  }
+  if (p === 'demo-login') {
+    if (!DEMO) throw { key: 'forbidden', code: 403 };
+    limit('dl|' + ip, 60, 6e4);
+    const role = b.role === 'admin' || b.role === 'officer' ? 'police' : b.role;
+    const x = Core.login(S, role, b.id);
+    return send(res, 200, { actor: x.actor, token: session(x.actor) });
   }
   if (p === 'reset') { if (!DEMO) throw { key: 'forbidden', code: 403 }; limit('rst|' + ip, 5, 6e4); S = seed(Date.now()); sessions.clear(); save(); send(res, 200, {}); return tell(); }
   send(res, 404, { error: 'bad' });

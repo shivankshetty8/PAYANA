@@ -149,6 +149,25 @@ const Store = {
     const r = Core.route(from, to), km = Math.round(r.km * 10) / 10;
     return { km, durationMin: Math.max(2, Math.round(km / 22 * 60)), path: r.path, source: 'local' };
   },
+  async demoAccounts() {
+    if (this.mode === 'server') return this.api('demo-accounts');
+    const off = Core.offenderStats(this.S, Date.now()).drivers;
+    return {
+      passengers: this.S.passengers.map(x => ({ id: x.id, name: x.name, phone: x.phone })),
+      drivers: this.S.drivers.map(d => { const v = this.S.vehicles.find(x => x.id === d.vehicleId), o = off.find(y => y.driverId === d.id) || {}; return { id: d.id, name: d.name, phone: d.phone, plate: v ? v.plate : '-', uidType: d.uid ? 'UID' : 'TUID', photo: d.photo, offenceCount: o.totalOffences || 0, strikes: o.strikes || 0, noticeCount: (this.S.notes || []).filter(n => n.to === d.id).length }; }),
+      police: this.S.users.filter(u => u.role === 'officer' && u.active).map(u => ({ id: u.id, name: u.name, badgeId: u.id, station: u.station })),
+      admin: this.S.users.filter(u => u.role === 'admin' && u.active).map(u => ({ id: u.id, name: u.name, badgeId: u.id, station: u.station }))
+    };
+  },
+  async demoLogin(role, id, remember) {
+    const rem = remember !== false;
+    if (this.mode === 'server') {
+      const o = await this.api('demo-login', { role, id });
+      this.setActor(o.actor, o.token, rem); await this.pull(); return o.actor;
+    }
+    const x = Core.login(this.S, role === 'admin' ? 'police' : role, id);
+    this.setActor(x.actor, null, rem); this.refresh2(x.actor); return x.actor;
+  },
   async reverseGeocode(lat, lon) {
     if (this.mode === 'server') try { return await this.api(`reverse-geocode?lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}`); } catch (e) { }
     const pool = [...Core.GEO.stands, ...Core.GEO.places];

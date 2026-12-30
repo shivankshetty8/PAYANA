@@ -82,7 +82,28 @@ function vLogin() {
   const sw = (v, a, b) => `<p class="sm ctr">${a} <button class="il" data-a="mode" data-v="${v}">${b}</button></p>`, toIn = sw('in', L('Already have an account?', 'ಈಗಾಗಲೇ ಖಾತೆ ಇದೆಯೇ?'), L('Log in', 'ಲಾಗಿನ್')), toUp = sw('up', L('New here?', 'ಹೊಸಬರೇ?'), L('Sign up', 'ನೋಂದಣಿ'));
 const rememberBox = () => `<label class="ck"><input type="checkbox" data-f="remember" ${F('remember', true) ? 'checked' : ''} data-a="remTog"><span class="sm">${L('Remember me on this device', 'ಈ ಸಾಧನದಲ್ಲಿ ನನ್ನನ್ನು ನೆನಪಿಡಿ')}</span></label>`;
   const form = o ? code : m === 'in' ? `${roles}${id}${dpdpLoginBox()}${rememberBox()}${btn('otp', L('Send code', 'ಕೋಡ್ ಕಳುಹಿಸಿ'), 'f')}${pol ? '' : toUp}` : pol ? `${roles}<p class="note i">${L('Police accounts are made by the administrator. If you have a badge number, log in with it.', 'ಪೊಲೀಸ್ ಖಾತೆಗಳನ್ನು ಆಡಳಿತಾಧಿಕಾರಿ ತೆರೆಯುತ್ತಾರೆ. ಬ್ಯಾಡ್ಜ್ ಸಂಖ್ಯೆ ಇದ್ದರೆ ಅದರಿಂದ ಲಾಗಿನ್ ಮಾಡಿ.')}</p>${btn('mode', L('Log in with your badge', 'ಬ್ಯಾಡ್ಜ್ ಮೂಲಕ ಲಾಗಿನ್'), 'f', 'data-v="in"')}` : `${roles}${inp('jname', L('Your name', 'ನಿಮ್ಮ ಹೆಸರು'), { ph: L('For example, Ravi Kumar', 'ಉದಾ: ರವಿ ಕುಮಾರ್') })}${id}${consent()}${rememberBox()}${btn('otp', L('Create account', 'ಖಾತೆ ತೆರೆಯಿರಿ'), 'f')}${toIn}`;
-  const demo = !o && m === 'in' && Store.V.settings.demo ? `<div class="st1"><span class="lbl">${L('Or try a demo account', 'ಅಥವಾ ಡೆಮೊ ಖಾತೆ ಪ್ರಯತ್ನಿಸಿ')}</span><ul class="card list0">${DEMO()[r].map(x => `<li><button class="rb" data-a="demoIn" data-v="${x[0]}"><span class="av2">${esc(x[1][0])}</span><span class="grow"><b>${L(x[1], x[2])}</b><span class="ty">${x[3]}</span></span>${ic('go', 20)}</button></li>`).join('')}</ul></div>` : '';
+  const demo = (() => {
+    if (o || m !== 'in' || !Store.V.settings.demo) return '';
+    if (!ui.demoList && !ui.demoLoading) {
+      ui.demoLoading = 1;
+      Store.demoAccounts().then(d => { ui.demoList = d; ui.demoLoading = 0; render(); }).catch(() => { ui.demoLoading = 0; });
+    }
+    const dl = ui.demoList;
+    const dTab = ui.demoTab || (r === 'driver' ? 'drivers' : r === 'police' ? 'police' : 'passengers');
+    if (!dl) return `<p class="ty">${L('Loading quick-login accounts…', 'ಖಾತೆಗಳನ್ನು ಲೋಡ್ ಮಾಡಲಾಗುತ್ತಿದೆ…')}</p>`;
+    const tabs = `<div class="seg" style="flex-wrap:wrap">${[['passengers', `Passengers (${dl.passengers.length})`], ['drivers', `Drivers (${dl.drivers.length})`], ['police', `Police (${dl.police.length})`], ['admin', 'Admin']].map(([k, lbl]) => `<button type="button" data-a="demoTab" data-v="${k}" aria-pressed="${dTab === k}" style="font-size:.78rem;padding:.35rem .5rem;min-height:2.1rem">${lbl}</button>`).join('')}</div>`;
+    let items = '';
+    if (dTab === 'passengers') {
+      items = dl.passengers.map(x => `<button type="button" class="rb card" style="padding:.55rem .7rem;width:100%" data-a="demoPick" data-r="passenger" data-v="${esc(x.phone)}"><span class="av2">${esc(x.name[0])}</span><span class="grow" style="text-align:start"><b>${esc(x.name)}</b><br><span class="ty ltr">${esc(x.phone)}</span></span>${ic('go', 16)}</button>`).join('');
+    } else if (dTab === 'drivers') {
+      items = dl.drivers.map(d => `<button type="button" class="rb card" style="padding:.5rem .65rem;width:100%;gap:.55rem" data-a="demoPick" data-r="driver" data-v="${esc(d.phone)}">${face(d, 36)}<span class="grow" style="text-align:start"><b style="font-size:.9rem">${esc(d.name)}</b><br><span class="row wr" style="gap:.25rem"><span class="plate" style="font-size:.72rem;padding:.05rem .35rem">${esc(d.plate)}</span><span class="chip ${d.uidType === 'UID' ? 'i' : 'w'}" style="font-size:.68rem">${d.uidType}</span>${d.strikes >= 3 ? `<span class="chip x" style="font-size:.68rem">3-Strike</span>` : d.offenceCount > 0 ? `<span class="chip w" style="font-size:.68rem">${d.offenceCount} off.</span>` : ''}${d.noticeCount > 0 ? `<span class="chip i" style="font-size:.68rem">${d.noticeCount} msg</span>` : ''}</span></span>${ic('go', 16)}</button>`).join('');
+    } else if (dTab === 'police') {
+      items = dl.police.map(u => `<button type="button" class="rb card" style="padding:.55rem .7rem;width:100%" data-a="demoPick" data-r="police" data-v="${esc(u.badgeId)}"><span class="av2">${esc((u.name || 'P')[0])}</span><span class="grow" style="text-align:start"><b>${esc(u.name)}</b><br><span class="ty idc">${esc(u.badgeId)} · ${esc(u.station)}</span></span>${ic('go', 16)}</button>`).join('');
+    } else {
+      items = dl.admin.map(u => `<button type="button" class="rb card" style="padding:.55rem .7rem;width:100%" data-a="demoPick" data-r="police" data-v="${esc(u.badgeId)}"><span class="av2">A</span><span class="grow" style="text-align:start"><b>${esc(u.name)}</b><br><span class="ty idc">${esc(u.badgeId)} · ${esc(u.station)}</span></span>${ic('go', 16)}</button>`).join('');
+    }
+    return `<div class="st0" style="gap:.5rem"><span class="lbl">${L('Quick Switch / Demo Accounts', 'ತ್ವರಿತ ಲಾಗಿನ್ ಖಾತೆಗಳು')}</span>${tabs}<div class="st0" style="max-height:19rem;overflow-y:auto;gap:.35rem">${items}</div></div>`;
+  })();
   const check_ = `<section class="card pad st"><div class="st0"><h2 class="h2">${L('Check the auto before you get in', 'ಹತ್ತುವ ಮೊದಲು ಆಟೋ ಪರಿಶೀಲಿಸಿ')}</h2><p class="sm mut">${L('No account needed. You see the driver, the plate and whether the papers are valid.', 'ಖಾತೆ ಬೇಡ. ಚಾಲಕ, ನಂಬರ್ ಪ್ಲೇಟ್ ಮತ್ತು ದಾಖಲೆಗಳ ಸ್ಥಿತಿ ಕಾಣುತ್ತದೆ.')}</p></div>${checkBox('KA-14-ZY-1037')}</section><ul class="card list0">${rowBtn('report', 'flag', L('Report an auto', 'ಆಟೋ ಬಗ್ಗೆ ದೂರು'))}${rowBtn('track1', 'list', L('Follow a complaint', 'ದೂರಿನ ಸ್ಥಿತಿ ನೋಡಿ'))}</ul>`;
   return `<div class="first"><header class="top"><button class="brand" data-a="go" data-v="login">${LOGO}<span>${L('Payana', 'ಪಯಣ')}</span></button><span class="grow"></span>${tools()}</header>
   <section class="left"><div><h1>${slogan}</h1><ul class="pts">${pt('pin', L('See how many autos are waiting at each spot in Shivamogga, marked by the drivers', 'ಶಿವಮೊಗ್ಗದ ಪ್ರತಿ ಸ್ಥಳದಲ್ಲಿ ಎಷ್ಟು ಆಟೋ ಕಾಯುತ್ತಿವೆ ಎಂದು ನೋಡಿ, ಚಾಲಕರೇ ಗುರುತಿಸಿದ್ದು'))}${pt('qr', L('Scan the QR to see the driver, the plate and the papers before you sit', 'ಕೂರುವ ಮೊದಲು ಕ್ಯೂಆರ್ ಸ್ಕ್ಯಾನ್ ಮಾಡಿ ಚಾಲಕ, ನಂಬರ್ ಪ್ಲೇಟ್ ಮತ್ತು ದಾಖಲೆ ನೋಡಿ'))}${pt('shield', L('Wrong auto or extra fare? The report goes straight to the traffic police', 'ತಪ್ಪು ಆಟೋ ಅಥವಾ ಹೆಚ್ಚು ದರವೇ? ದೂರು ನೇರವಾಗಿ ಸಂಚಾರ ಪೊಲೀಸರಿಗೆ ಹೋಗುತ್ತದೆ'))}</ul></div></section>
@@ -118,6 +139,14 @@ A.verify = async () => {
   } catch (e) { toast(errText(e), 1); }
 };
 async function quick(role, id, dpdp) { ui.role = role; const o = await Store.otp(role, id, dpdp !== false); await Store.verify(role, id, o.demo); ui.sheet = null; }
+A.demoTab = el => { ui.demoTab = el.dataset.v; render(); };
+A.demoPick = async el => {
+  try {
+    await Store.demoLogin(el.dataset.r, el.dataset.v, F('remember', true));
+    ui.f = {}; ui.done = null; ui.ins = null; ui.sub = null; ui.sheet = null;
+    keep.set('been', 1); welcome();
+  } catch (e) { toast(errText(e), 1); }
+};
 A.demoIn = async el => {
   if (ui.mode === 'in' ? !F('dpdp') : (ui.role !== 'police' && !F('ok'))) {
     if (ui.mode === 'in') { ui.dpdpErr = L('Please tick the DPDP Act, 2023 consent box to continue.', 'ಮುಂದುವರಿಯಲು DPDP ಕಾಯ್ದೆ ಒಪ್ಪಿಗೆ ಬಾಕ್ಸ್ ಟಿಕ್ ಮಾಡಿ.'); render(); }
