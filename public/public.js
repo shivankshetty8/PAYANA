@@ -181,10 +181,55 @@ function vTut() {
 A.tutN = () => { ui.tut.i++; Voice.stop(); render(); }; A.tutB = () => { ui.tut.i--; Voice.stop(); render(); }; A.tutX = () => { ui.tut = null; Voice.stop(); render(); }; A.tut = () => { ui.tut = { i: 0 }; ui.sheet = null; go(roleHome()); };
 A.tutSay = () => { const i = ui.tut.i; Voice.on ? Voice.stop() : Voice.say(() => { const s = tutSteps()[i]; return L(...s[1]) + '. ' + L(...s[2]); }); };
 
-/* ---------- Shivamogga: what was reported, and the part of the app that answers it ---------- */
+/* ---------- Shivamogga: dynamic articles managed by Admin ---------- */
+async function loadArticles(force) {
+  if (ui.artLoading && !force) return;
+  ui.artLoading = 1;
+  try {
+    const r = await fetch('/api/articles?t=' + Date.now(), { cache: 'no-store' });
+    if (r.ok) { const j = await r.json(); ui.articles = Array.isArray(j.articles) ? j.articles : []; }
+  } catch (e) { }
+  ui.artLoading = 0;
+  render();
+}
+A.artTog = () => { ui.artOpen = !ui.artOpen; render(); };
+A.artPublish = async () => {
+  const title = String(F('art_title') || '').trim(), body = String(F('art_body') || '').trim();
+  if (!title || !body) return toast(L('Title and article content are required.', 'ಶೀರ್ಷಿಕೆ ಮತ್ತು ವಿಷಯ ಕಡ್ಡಾಯ.'), 1);
+  try {
+    const r = await fetch('/api/articles', {
+      method: 'POST',
+      headers: Object.assign({ 'Content-Type': 'application/json' }, Store.token ? { Authorization: 'Bearer ' + Store.token } : {}),
+      body: JSON.stringify({ title, category: F('art_cat', 'Shivamogga Update'), body, summary: body.slice(0, 180), sourceUrl: String(F('art_src') || '').trim(), imageUrl: String(F('art_img') || '').trim() })
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) return toast(j.message || errText({ key: j.error || 'bad' }), 1);
+    ['art_title', 'art_body', 'art_src', 'art_img'].forEach(k => delete ui.f[k]);
+    ui.artOpen = false;
+    await loadArticles(true);
+    toast(L('Article published to Shivamogga section.', 'ಲೇಖನ ಪ್ರಕಟಿಸಲಾಗಿದೆ.'));
+  } catch (e) { toast(errText({ key: 'net' }), 1); }
+};
+A.artDel = async el => {
+  const id = el.dataset.v;
+  try {
+    const r = await fetch('/api/articles/' + encodeURIComponent(id), {
+      method: 'DELETE',
+      headers: Store.token ? { Authorization: 'Bearer ' + Store.token } : {}
+    });
+    if (!r.ok) return toast(errText({ key: 'forbidden' }), 1);
+    await loadArticles(true);
+    toast(L('Article deleted.', 'ಲೇಖನ ಅಳಿಸಲಾಗಿದೆ.'));
+  } catch (e) { toast(errText({ key: 'net' }), 1); }
+};
 function vLocal() {
-  SAY = L('What happened in Shivamogga, and what now answers it.', 'ಶಿವಮೊಗ್ಗದಲ್ಲಿ ನಡೆದದ್ದು, ಈಗ ಅದಕ್ಕೆ ಪರಿಹಾರ.') + ' ' + CASES.slice(0, 5).map(x => L(...x.t) + '. ' + L(...x.f)).join(' ');
-  return page(`<h1 class="h1">${L('What happened in Shivamogga', 'ಶಿವಮೊಗ್ಗದಲ್ಲಿ ನಡೆದದ್ದು')}</h1><p class="mut">${L('Reported local events with their sources, and what answers each one here. The buttons open the demo account that uses that part.', 'ವರದಿಯಾದ ಸ್ಥಳೀಯ ಘಟನೆಗಳು, ಮೂಲಗಳೊಂದಿಗೆ, ಮತ್ತು ಇಲ್ಲಿ ಅದಕ್ಕೆ ಪರಿಹಾರ. ಬಟನ್‌ಗಳು ಆ ಭಾಗ ಬಳಸುವ ಡೆಮೊ ಖಾತೆಯನ್ನು ತೆರೆಯುತ್ತವೆ.')}</p><div class="cases">${CASES.map(x => `<article class="case"><span class="when">${L(x.d, x.k)}</span><h2 class="h3">${esc(L(...x.t))}</h2><p class="sm mut">${esc(L(...x.b))}</p><div class="fix"><b>${L('Now:', 'ಈಗ:')}</b> ${esc(L(...x.f))}</div><div class="row bt wr" style="margin-top:auto">${btn(x.go[0], esc(L(x.go[1], x.go[2])), 's m')}<a class="ty" href="${x.s[1]}" target="_blank" rel="noopener">${esc(x.s[0])}</a></div></article>`).join('')}</div>`);
+  if (!ui.articles && !ui.artLoading) loadArticles();
+  const isAdmin = Store.actor && Store.actor.role === 'admin';
+  const list = Array.isArray(ui.articles) ? ui.articles : [];
+  const adminBar = isAdmin ? `<section class="card pad st" style="margin-bottom:1rem"><div class="row bt wr"><b>${L('Manage Shivamogga Articles', 'ಶಿವಮೊಗ್ಗ ಲೇಖನ ನಿರ್ವಹಣೆ')}</b>${btn('artTog', ui.artOpen ? L('Close Form', 'ಫಾರ್ಮ್ ಮುಚ್ಚಿ') : L('+ Add New Article', '+ ಹೊಸ ಲೇಖನ ಸೇರಿಸಿ'), ui.artOpen ? 's m' : 'g m')}</div>${ui.artOpen ? `<div class="st" style="margin-top:.5rem">${inp('art_title', L('Title', 'ಶೀರ್ಷಿಕೆ'), { ph: L('e.g., Updated meter fare rules in Shivamogga', 'ಉದಾ: ಶಿವಮೊಗ್ಗದ ಹೊಸ ಮೀಟರ್ ದರ') })}${inp('art_cat', L('Category', 'ವರ್ಗ'), { opts: [['Auto Rules & Fares', 'Auto Rules & Fares'], ['Traffic Advisory', 'Traffic Advisory'], ['Safety Notice', 'Safety Notice'], ['Shivamogga Update', 'Shivamogga Update']], val: 'Shivamogga Update' })}${area('art_body', L('Article Content / Body', 'ಲೇಖನದ ವಿಷಯ'), { ph: L('Write the full update or advisory…', 'ಪೂರ್ಣ ವಿವರ ಬರೆಯಿರಿ…') })}<div class="g2 k">${inp('art_src', L('Source Link (optional)', 'ಮೂಲ ಲಿಂಕ್ (ಐಚ್ಛಿಕ)'), { ph: 'https://…' })}${inp('art_img', L('Image URL (optional)', 'ಚಿತ್ರ ಲಿಂಕ್ (ಐಚ್ಛಿಕ)'), { ph: 'https://…' })}</div>${btn('artPublish', L('Publish Article', 'ಲೇಖನ ಪ್ರಕಟಿಸಿ'), 'g f')}</div>` : ''}</section>` : '';
+  const cards = list.length ? list.map(a => `<article class="case">${a.imageUrl && /^https?:\/\//i.test(a.imageUrl) ? `<img src="${esc(a.imageUrl)}" alt="${esc(a.title)}" style="width:100%;max-height:11rem;object-fit:cover;border-radius:8px">` : ''}<div class="row bt wr"><span class="when">${esc(a.publishedAt || '')}</span><span class="chip i" style="font-size:.72rem">${esc(a.category || 'Shivamogga Update')}</span></div><h2 class="h3">${esc(a.title)}</h2><p class="sm mut">${esc(a.body || a.summary || '')}</p><div class="row bt wr" style="margin-top:auto">${a.sourceUrl && /^https?:\/\//i.test(a.sourceUrl) ? `<a class="ty" href="${esc(a.sourceUrl)}" target="_blank" rel="noopener">${L('Source ↗', 'ಮೂಲ ↗')}</a>` : `<span class="ty">${esc(a.author || 'Payana Admin')}</span>`}${isAdmin ? btn('artDel', L('Delete', 'ಅಳಿಸಿ'), 'd m', `data-v="${esc(a.id)}"`) : ''}</div></article>`).join('') : CASES.map(x => `<article class="case"><span class="when">${L(x.d, x.k)}</span><h2 class="h3">${esc(L(...x.t))}</h2><p class="sm mut">${esc(L(...x.b))}</p><div class="fix"><b>${L('Now:', 'ಈಗ:')}</b> ${esc(L(...x.f))}</div><div class="row bt wr" style="margin-top:auto">${btn(x.go[0], esc(L(x.go[1], x.go[2])), 's m')}<a class="ty" href="${x.s[1]}" target="_blank" rel="noopener">${esc(x.s[0])}</a></div></article>`).join('');
+  SAY = L('What happened in Shivamogga, and official Payana updates.', 'ಶಿವಮೊಗ್ಗದಲ್ಲಿ ನಡೆದದ್ದು ಮತ್ತು ಅಧಿಕೃತ ಪಯಣ ನವೀಕರಣಗಳು.');
+  return page(`<h1 class="h1">${L('What happened in Shivamogga', 'ಶಿವಮೊಗ್ಗದಲ್ಲಿ ನಡೆದದ್ದು')}</h1><p class="mut">${L('Reported local events, traffic advisories, and Payana Admin updates for Shivamogga.', 'ಶಿವಮೊಗ್ಗದ ಸ್ಥಳೀಯ ಘಟನೆಗಳು, ಸಂಚಾರ ಸಲಹೆಗಳು ಮತ್ತು ಪಯಣ ಆಡ್ಮಿನ್ ನವೀಕರಣಗಳು.')}</p>${adminBar}<div class="cases">${cards}</div>`);
 }
 const shTrack = () => shell(L('Follow a complaint', 'ದೂರಿನ ಸ್ಥಿತಿ ನೋಡಿ'), `<div class="row">${inp('trk', '', { ph: 'SC-0015', at: `aria-label="${L('Complaint number', 'ದೂರು ಸಂಖ್ಯೆ')}"` })}${btn('track', L('Check', 'ನೋಡಿ'))}</div>${ui.trk ? (ui.trk.id ? `<div class="card pad st"><div class="row bt"><b>${esc(ui.trk.id)}</b>${chip(ui.trk.status)}</div><span class="sm">${tr('kind', ui.trk.kind)}, ${when(ui.trk.at)}</span><ul class="tl">${ui.trk.log.map(l => `<li class="sm">${esc(L(...(D.st[l.st] || [l.st, l.st])))} <span class="ty">${when(l.at)}</span></li>`).join('')}</ul></div>` : `<p class="note w">${L('No complaint has this number.', 'ಈ ಸಂಖ್ಯೆಯ ದೂರು ಇಲ್ಲ.')}</p>`) : ''}`);
 A.track1 = () => { ui.sheet = 'track'; render(); };

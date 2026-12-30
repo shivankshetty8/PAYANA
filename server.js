@@ -404,6 +404,19 @@ function logAuthAudit(actor, phone, actName) {
   entry.hash = h(JSON.stringify(entry));
   S.audit.push(entry);
 }
+const DEFAULT_ARTICLES = [
+  { id: 'ART-01', title: 'Drivers protest: too many autos, bike taxis cutting income', category: 'Shivamogga Update', summary: "The auto drivers' association went to the RTO office asking for a stop on new permits and on two-wheeler taxis.", body: "The auto drivers' association went to the RTO office asking for a stop on new permits and on two-wheeler taxis. Only registered autos appear on Payana, drivers keep the full fare, and police see stand demand.", sourceUrl: 'https://kannada.asianetnews.com/karnataka-districts/shivamogga-auto-drivers-protest-at-rto-office-demand-ban-on-rapido-and-new-auto-permits-sat/articleshow-gg18vqt', imageUrl: '', author: 'Payana Admin', publishedAt: '15 Dec 2026', at: Date.parse('2026-12-15T10:00:00+05:30') },
+  { id: 'ART-02', title: 'A bag worth about ₹5 lakh left in an auto', category: 'Safety Notice', summary: 'A passenger from the railway station forgot it. The driver handed it back in front of the police.', body: 'A passenger from the railway station forgot valuables in an auto. Every ride keeps the auto number so one tap in ride history alerts that driver, and honest returns show on the driver card.', sourceUrl: 'https://www.suddilive.in/2026/12/shivamogga-auto-driver-returns-5-lakh-valuables.html', imageUrl: '', author: 'Payana Admin', publishedAt: '5 Dec 2026', at: Date.parse('2026-12-05T10:00:00+05:30') },
+  { id: 'ART-03', title: 'RTO gives 10 days to fit meters', category: 'Auto Rules & Fares', summary: 'The order followed many public complaints about high fares. A helpline, 8277983404, was announced.', body: 'The order followed public complaints about high fares. On Payana, the approved fare is shown before the ride line by line with no surge, and "Meter not used" is a ready complaint type.', sourceUrl: 'https://www.suddilive.in/2026/11/shivamogga-auto-rickshaw-meter-compulsory-rto-notice.html', imageUrl: '', author: 'Payana Admin', publishedAt: '6 Nov 2026', at: Date.parse('2026-11-06T10:00:00+05:30') },
+  { id: 'ART-04', title: '4:30 am police check at the railway station', category: 'Traffic Advisory', summary: 'Traffic police checked drivers reported asking for more than the prepaid ticket.', body: 'Traffic police conducted an early-morning check at the railway station. One scan on Payana shows an officer the driver, documents, challans and night permit, and records the check.', sourceUrl: 'https://www.suddilive.in/2026/09/shivamogga-railway-station-prepaid-auto-police-checking.html', imageUrl: '', author: 'Payana Admin', publishedAt: '30 Sep 2026', at: Date.parse('2026-09-30T04:30:00+05:30') },
+  { id: 'ART-05', title: '70 autos seized in one day', category: 'Auto Rules & Fares', summary: 'Papers had lapsed or rules were broken. Autos without a valid fitness certificate were handed to the RTO.', body: 'During a joint police and RTO inspection, 70 autos were seized for lapsed documents or rule violations. Payana reminds drivers 30 days before expiry and blocks lapsed autos from booking.', sourceUrl: 'https://malenadutoday.com/70-auto-rickshaws-seized-during-police-and-rto-inspection-in-shivamogga/', imageUrl: '', author: 'Payana Admin', publishedAt: '17 Aug 2026', at: Date.parse('2026-08-17T10:00:00+05:30') }
+];
+function ensureArticles() {
+  if (!Array.isArray(S.articles) || !S.articles.length) {
+    S.articles = DEFAULT_ARTICLES.map(a => Object.assign({}, a));
+  }
+  return S.articles;
+}
 function write() { if (timer) { clearTimeout(timer); timer = null; } const buf = seal(S); fs.writeFileSync(FILE + '.tmp', buf, { mode: 0o600 }); fs.renameSync(FILE + '.tmp', FILE); syncSupabase(S, buf); }
 function save() { clearTimeout(timer); timer = setTimeout(write, 300); }
 function backup() { const b = path.join(DIR, 'backups'); fs.mkdirSync(b, { recursive: true }); fs.writeFileSync(path.join(b, 'state-' + new Date().toISOString().slice(0, 13).replace(/\D/g, '') + '.enc'), seal(S), { mode: 0o600 }); fs.readdirSync(b).sort().slice(0, -48).forEach(f => fs.unlinkSync(path.join(b, f))); }
@@ -838,6 +851,21 @@ async function api(req, res, url) {
     const lat = parseFloat(url.searchParams.get('lat')), lon = parseFloat(url.searchParams.get('lon'));
     return send(res, 200, await reverseGeocode(lat, lon));
   }
+  if (p === 'articles' && req.method === 'GET') {
+    const list = ensureArticles().slice().sort((a, b) => (b.at || 0) - (a.at || 0));
+    return send(res, 200, { articles: list });
+  }
+  const artDelM = /^articles\/([^/]+)$/.exec(p);
+  if (artDelM && req.method === 'DELETE') {
+    const a = who(req); if (a.role !== 'admin') return send(res, 403, { error: 'forbidden' });
+    const id = decodeURIComponent(artDelM[1]);
+    const list = ensureArticles();
+    const idx = list.findIndex(x => x.id === id);
+    if (idx < 0) return send(res, 404, { error: 'bad' });
+    list.splice(idx, 1);
+    await persistNow(); tell();
+    return send(res, 200, { ok: true, id });
+  }
   if (p === 'lookup') {
     limit('look|' + ip, 120, 6e4);
     const raw = Core.lookup(S, url.searchParams.get('c'), Core.clock(S, Date.now()));
@@ -1000,6 +1028,28 @@ async function api(req, res, url) {
   if (p === 'track') { limit('trk|' + ip, 30, 6e4); return send(res, 200, Core.track(S, url.searchParams.get('id')) || {}); }
   if (req.method !== 'POST' && req.method !== 'PATCH') return send(res, 404, { error: 'bad' });
   const b = await body(req);
+  if (p === 'articles' && req.method === 'POST') {
+    const a = who(req); if (a.role !== 'admin') return send(res, 403, { error: 'forbidden' });
+    const title = String(b.title || '').trim().slice(0, 180);
+    const bodyTxt = String(b.body || '').trim().slice(0, 4000);
+    if (!title || !bodyTxt) return send(res, 400, { error: 'needText', message: 'Title and article body are required.' });
+    const now = Date.now();
+    const article = {
+      id: 'ART-' + now.toString(36).toUpperCase(),
+      title,
+      category: String(b.category || 'Shivamogga Update').trim().slice(0, 60),
+      summary: String(b.summary || bodyTxt.slice(0, 180)).trim().slice(0, 280),
+      body: bodyTxt,
+      sourceUrl: String(b.sourceUrl || '').trim().slice(0, 500),
+      imageUrl: String(b.imageUrl || '').trim().slice(0, 500),
+      author: 'Payana Admin',
+      publishedAt: new Date(now).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric' }),
+      at: now
+    };
+    ensureArticles().unshift(article);
+    await persistNow(); tell();
+    return send(res, 201, { ok: true, article });
+  }
   if (p === 'auth/signup') {
     limit('su|' + ip, 20, 6e4);
     const np = normalizePhone(b.phone || b.id);
