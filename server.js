@@ -360,6 +360,30 @@ async function geocodePlace(b) {
   return { results: matches.map(x => ({ id: x.id || null, en: x.en, kn: x.kn, lat: x.lat, lon: x.lon, virtual: !!x.virtual })), source: 'local' };
 }
 
+async function reverseGeocode(lat, lon) {
+  if (!isFinite(lat) || !isFinite(lon)) throw { key: 'bad', code: 400 };
+  if (GEOAPIFY_KEY && typeof fetch === 'function') {
+    try {
+      const ac = new AbortController(); const t = setTimeout(() => ac.abort(), 5000);
+      const url = `https://api.geoapify.com/v1/geocode/reverse?lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}&format=json&apiKey=${encodeURIComponent(GEOAPIFY_KEY)}`;
+      const r = await fetch(url, { signal: ac.signal });
+      clearTimeout(t);
+      if (r.ok) {
+        const j = await r.json();
+        const res = Array.isArray(j.results) && j.results[0];
+        if (res) {
+          const label = [res.street || res.address_line1, res.suburb || res.district, res.city || 'Shivamogga'].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(', ') || res.formatted;
+          if (label) return { label, lat: +lat, lon: +lon, source: 'geoapify' };
+        }
+      }
+    } catch (e) { console.error('Geoapify reverse geocode failed, falling back:', e.message); }
+  }
+  const pool = [...Core.GEO.stands, ...Core.GEO.places];
+  let best = null, bd = Infinity;
+  pool.forEach(p => { const d = Core.crow([lat, lon], [p.lat, p.lon]); if (d < bd) { bd = d; best = p; } });
+  const label = best ? `Near ${best.en}, Shivamogga` : `Shivamogga (${(+lat).toFixed(4)}, ${(+lon).toFixed(4)})`;
+  return { label, lat: +lat, lon: +lon, source: 'local' };
+}
 const body = req => new Promise((ok, no) => { let b = ''; req.on('data', d => { b += d; if (b.length > 1.5e6) { req.destroy(); no({ key: 'bad', code: 413 }); } }); req.on('end', () => { try { ok(b ? JSON.parse(b) : {}); } catch (e) { no({ key: 'bad' }); } }); });
 const send = (res, code, o) => { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(o)); };
 const tell = () => live.forEach(r => r.write('data: ' + S.rev + '\n\n'));
@@ -400,6 +424,11 @@ async function api(req, res, url) {
     return;
   }
   if (p === 'state') { limit('st|' + ip, 300, 6e4); return send(res, 200, Core.view(S, who(req))); }
+  if (p === 'reverse-geocode') {
+    limit('rg|' + ip, 120, 6e4);
+    const lat = parseFloat(url.searchParams.get('lat')), lon = parseFloat(url.searchParams.get('lon'));
+    return send(res, 200, await reverseGeocode(lat, lon));
+  }
   if (p === 'lookup') { limit('look|' + ip, 120, 6e4); return send(res, 200, Core.lookup(S, url.searchParams.get('c'), Core.clock(S, Date.now()))); }
   if (p === 'track') { limit('trk|' + ip, 30, 6e4); return send(res, 200, Core.track(S, url.searchParams.get('id')) || {}); }
   if (req.method !== 'POST') return send(res, 404, { error: 'bad' });

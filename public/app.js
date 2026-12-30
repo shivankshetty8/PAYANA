@@ -68,7 +68,29 @@ function maps() {
       if (ui.dest) L_.marker([ui.dest.lat, ui.dest.lon], { icon: Maps.dot('drop', ui.dest.id ? sn(ui.dest) : nm(ui.dest)), zIndexOffset: 2500 }).addTo(o.g);
       if (ui.pv) Maps.line(o, ui.pv);
       const sig = F('bs', 'rly') + (ui.dest ? ui.dest.lat : '') + (ui.f.bh || ''); if (o.sig !== sig) { o.sig = sig; const s = stand(F('bs', 'rly')); if (ui.pv) o.map.fitBounds(L_.latLngBounds(ui.pv), { padding: [46, 46], maxZoom: 15.5, animate: false }); else if (o.once) o.map.setView([s.lat, s.lon], Math.max(14, o.map.getZoom()), { animate: false }); o.once = 1; }
-      if (!o.b) { o.b = 1; o.map.on('click', e => { if (ui.pickHome || ui.pickTo) pickAt([e.latlng.lat, e.latlng.lng]); }); }
+      if (!o.b) {
+        o.b = 1;
+        o.map.on('click', e => {
+          if (ui.pickMode) { o.map.setView([e.latlng.lat, e.latlng.lng], o.map.getZoom(), { animate: true }); return; }
+          if (ui.pickHome || ui.pickTo) pickAt([e.latlng.lat, e.latlng.lng]);
+        });
+        let rgTimer;
+        o.map.on('moveend', () => {
+          if (!ui.pickMode) return;
+          const ctr = o.map.getCenter();
+          ui.pickCenter = [ctr.lat, ctr.lng];
+          clearTimeout(rgTimer);
+          rgTimer = setTimeout(async () => {
+            try {
+              const res = await Store.reverseGeocode(ctr.lat, ctr.lng);
+              if (ui.pickMode) {
+                ui.pickLabel = res.label;
+                const el = $('#pickAddrTxt'); if (el) el.textContent = res.label;
+              }
+            } catch (e) { }
+          }, 350);
+        });
+      }
     });
     if (k === 'trip' || k === 'dtrip') Maps.mount(el, k, o => {
       const t = k === 'trip' ? cur() : (Store.V.trips || []).find(x => LIVE.includes(x.status)); if (!t || !t.path) return; const s = stand(t.standId);
@@ -80,6 +102,40 @@ function maps() {
     });
   });
 }
+A.mapPick = async el => {
+  const mode = el.dataset.v === 'pickup' ? 'pickup' : 'drop';
+  ui.pickMode = mode; ui.pickHome = 0; ui.pickTo = 0;
+  ui.pickLabel = L('Move map to adjust pin…', 'ನಕ್ಷೆ ಸರಿಸಿ ಸ್ಥಳ ಆಯ್ಕೆ ಮಾಡಿ…');
+  render(); scrollTo({ top: 0, behavior: 'smooth' });
+  const o = Maps.m.book;
+  if (o && o.map) {
+    const start = mode === 'pickup' ? (ui.f.bh || [stand(F('bs', 'rly')).lat, stand(F('bs', 'rly')).lon]) : (ui.f.bpt || [13.9299, 75.5681]);
+    o.map.setView(start, 16, { animate: false });
+    ui.pickCenter = start;
+    try {
+      const res = await Store.reverseGeocode(start[0], start[1]);
+      if (ui.pickMode === mode) { ui.pickLabel = res.label; const t = $('#pickAddrTxt'); if (t) t.textContent = res.label; }
+    } catch (e) { }
+  }
+};
+A.cancelMapPick = () => { ui.pickMode = null; render(); };
+A.confirmMapPick = () => {
+  const o = Maps.m.book;
+  const ctr = ui.pickCenter || (o && o.map ? [o.map.getCenter().lat, o.map.getCenter().lng] : null);
+  if (!ctr) { ui.pickMode = null; return render(); }
+  if (ui.pickMode === 'pickup') {
+    ui.f.bh = ctr;
+    ui.f.pickupLabel = ui.pickLabel || '';
+    const ns = Core.nearestStandInfo({ stands: Store.V.stands }, ctr);
+    if (ns.stand) { ui.f.bs = ns.stand.id; ui.f.ba = ''; }
+  } else {
+    ui.f.bpt = ctr;
+    ui.f.bd = '';
+    ui.f.b_geo = ui.pickLabel || '';
+  }
+  ui.pickMode = null;
+  render();
+};
 A.recenter = () => {
   ui.followAuto = true;
   const o = Maps.m.trip;

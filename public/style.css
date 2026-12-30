@@ -98,6 +98,15 @@ label.fl{display:flex;flex-direction:column;gap:.375rem;font-size:.9375rem;font-
 .doc-photo-box{display:flex;flex-direction:column;gap:.4rem;align-items:center}
 .doc-mask-wrap{position:relative;width:100%;overflow:hidden;border-radius:var(--rs)}
 .doc-mask-bar{position:absolute;left:24%;right:19%;top:57%;bottom:18%;background:rgba(26,26,26,.94);color:#F8F7F4;border-radius:4px;display:flex;align-items:center;justify-content:center;text-align:center;padding:.35rem .5rem;font-size:.72rem;font-weight:700;letter-spacing:.02em;line-height:1.25;pointer-events:none}
+/* Rapido-style Pick on Map center pin & confirm overlay */
+.center-pin{position:absolute;left:50%;top:50%;transform:translate(-50%,-100%);z-index:920;pointer-events:none;display:flex;flex-direction:column;align-items:center}
+.center-pin i{width:24px;height:24px;border-radius:50%;background:#fff;border:6px solid var(--green);box-shadow:0 3px 10px rgba(0,0,0,.35)}
+.center-pin.drop i{border-color:var(--red)}
+.center-pin b{width:3px;height:14px;background:var(--green);border-radius:2px}
+.center-pin.drop b{background:var(--red)}
+.pick-banner{position:absolute;top:.75rem;left:50%;transform:translateX(-50%);z-index:930;background:#1A1A1A;color:#fff;padding:.4rem .9rem;border-radius:99px;font-size:.82rem;font-weight:700;white-space:nowrap;pointer-events:none}
+.pick-confirm-bar{position:absolute;left:.75rem;right:.75rem;bottom:.75rem;z-index:930;background:#FFFFFF;border:1px solid var(--line);border-radius:var(--r);padding:.75rem .9rem;display:grid;gap:.5rem;box-shadow:0 6px 20px rgba(0,0,0,.16)}
+.pick-addr{font-size:.9rem;font-weight:600;color:var(--ink);line-height:1.3}
 .pcard-img{width:100%;max-height:24rem;object-fit:contain;border-radius:var(--rs);background:var(--bg);border:1px solid var(--line);cursor:zoom-in;transition:transform .2s ease}
 .pcard-img.zoomed{max-height:none;transform:scale(1.25);transform-origin:top center;cursor:zoom-out;margin-bottom:2rem}
 .doc-reader .kv{border:1px solid var(--line);border-radius:var(--r);background:var(--card)}

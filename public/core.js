@@ -86,6 +86,20 @@ function route(a, b) {
   if (RC.size > 400) RC.clear(); RC.set(ck, out); return out;
 }
 
+/* ---------- nearest auto stand & transparent convenience fee ---------- */
+function nearestStandInfo(state, pt) {
+  const stands = (state.stands || []).filter(s => s.open);
+  const pool = stands.length ? stands : (state.stands || []);
+  let best = null, bd = Infinity;
+  pool.forEach(s => { const d = crow(pt, [s.lat, s.lon]); if (d < bd) { bd = d; best = s; } });
+  return { stand: best, standDistanceKm: best ? Math.round(bd * 10) / 10 : 0 };
+}
+function calcConvenienceFee(standDistanceKm, atStand) {
+  if (atStand || !(standDistanceKm > 0.2)) return 0;
+  if (standDistanceKm <= 1.0) return 10;
+  if (standDistanceKm <= 2.0) return 15;
+  return Math.min(35, Math.round((15 + (standDistanceKm - 2.0) * 5) / 5) * 5);
+}
 /* ---------- fare: approved table only, no surge ---------- */
 function fare(state, q) {
   const f = state.settings.fare;
@@ -100,12 +114,17 @@ function fare(state, q) {
       freeBufferKm = homeKm;
     }
   }
+  const ns = q.from ? nearestStandInfo(state, q.from) : { stand: by(state.stands || [], q.standId), standDistanceKm: 0 };
+  const standDistanceKm = q.standDistanceKm != null && isFinite(q.standDistanceKm) ? Math.round(+q.standDistanceKm * 10) / 10 : ns.standDistanceKm;
+  const useConv = !!q.convenienceFromStand;
+  const convenienceFee = calcConvenienceFee(standDistanceKm, !q.from || (q.atStand && standDistanceKm <= 0.2));
   const freeKm = Math.round((f.minKm + freeBufferKm) * 10) / 10;
   const extraKm = Math.max(0, Math.round((km - freeKm) * 10) / 10);
   const day = fixed ? fixed.fare : Math.round(f.min + extraKm * f.perKm);
   const night = isNight(state, q.at), nightExtra = night ? Math.round(day * (f.nightMult - 1)) : 0;
   const durationMin = q.durationMin != null && isFinite(q.durationMin) ? Math.max(1, Math.round(+q.durationMin)) : Math.max(2, Math.round(km / 22 * 60));
-  return { km, durationMin, minKm: f.minKm, min: f.min, perKm: f.perKm, homePerKm: f.homePerKm, freeBufferKm, freeKm, extraKm, day, fixed: !!fixed, night, nightExtra, home, homeKm, total: day + nightExtra + home, path: r.path };
+  const pickupAdd = useConv ? convenienceFee : home;
+  return { km, durationMin, minKm: f.minKm, min: f.min, perKm: f.perKm, homePerKm: f.homePerKm, freeBufferKm, freeKm, extraKm, day, fixed: !!fixed, night, nightExtra, home: useConv ? 0 : home, homeKm, nearestStand: ns.stand ? { id: ns.stand.id, en: ns.stand.en, kn: ns.stand.kn } : null, standDistanceKm, convenienceFee, total: day + nightExtra + pickupAdd, path: r.path };
 }
 
 /* ---------- documents, identity, eligibility ---------- */
@@ -367,7 +386,7 @@ function newTrip(s, p, now, extra) {
   const deadheadFrom = home ? (drvStand ? [drvStand.lat, drvStand.lon] : [st.lat, st.lon]) : (drvStand && drvStand.id !== st.id && crow([drvStand.lat, drvStand.lon], [st.lat, st.lon]) > 0.2 ? [drvStand.lat, drvStand.lon] : null);
   const v = vehOf(s, d), f = fare(s, { standId: st.id, from, to: p.to, homeFrom: deadheadFrom, kmOverride: p.kmOverride, pathOverride: p.pathOverride, durationMin: p.durationMin, homeKmOverride: p.homeKmOverride, at: now }), path = f.path; delete f.path;
   const tid = nid(s, 'TR', 5);
-  const t = Object.assign({ id: tid, at: now, standId: st.id, driverId: d.id, vehicleId: v.id, from, to: p.to, fromName: home ? 'home' : st.id, toName: clip(p.toName, 80), women: !!p.women, forOther: !!riderInfo, riderInfo, fare: f, path, routeSteps: Array.isArray(p.stepsOverride) ? p.stepsOverride.slice(0, 40) : [],
+  const t = Object.assign({ id: tid, at: now, standId: st.id, driverId: d.id, vehicleId: v.id, from, to: p.to, fromName: home ? (clip(p.pickupLabel, 80) || 'home') : st.id, toName: clip(p.toName, 80), women: !!p.women, forOther: !!riderInfo, riderInfo, fare: f, nearestStand: f.nearestStand || p.nearestStand || null, standDistanceKm: f.standDistanceKm || 0, convenienceFee: f.convenienceFee || 0, path, routeSteps: Array.isArray(p.stepsOverride) ? p.stepsOverride.slice(0, 40) : [],
     status: 'requested', otp: String(1000 + parseInt(sha256(now + '|' + d.id + '|' + tid).slice(0, 6), 16) % 9000), expect: { code: idCode(d), auto: v.code, plate: v.plate, name: d.name, smg: d.smg }, consent: flags.hasFlags ? { at: now, flags } : null, gps: d.gps || null, log: [{ at: now, st: 'requested' }] }, extra);
   s.trips.unshift(t);
   if (flags.hasFlags && consentRisks) {
@@ -772,6 +791,6 @@ function upgrade(s) {
   GEO.stands.forEach(st => { if (!existing.has(st.id)) s.stands.push(Object.assign({ open: true }, st)); else { const cur = s.stands.find(x => x.id === st.id); if (cur.virtual == null) cur.virtual = !!st.virtual; } });
   return s;
 }
-const CORE = { upgrade, markAt, stale, GEO, DAY, sha256, code, clock, hm, dateStr, isNight, route, crow, fare, DOCS, docState, daysLeft, docList, docsOk, buildDocuments, permitState, activePermit, permitCheck, challanAge, challanSummary, complianceFlags, refundSummary, fleetTelemetry, hasActiveRental, BADGES, MILESTONE_PRESETS, badgeSummary, topUidDrivers, stats, card, lookup, KINDS, OFFENCES, RTO_VIOLATIONS, rtoFine, sortText, suggest, learned, forecast, retain, TERMS, auditCheck, apply, view, track, login, demand, idCode, whyNot, by, actions: Object.keys(ACT), PLATE };
+const CORE = { upgrade, markAt, stale, GEO, DAY, sha256, code, clock, hm, dateStr, isNight, route, crow, nearestStandInfo, calcConvenienceFee, fare, DOCS, docState, daysLeft, docList, docsOk, buildDocuments, permitState, activePermit, permitCheck, challanAge, challanSummary, complianceFlags, refundSummary, fleetTelemetry, hasActiveRental, BADGES, MILESTONE_PRESETS, badgeSummary, topUidDrivers, stats, card, lookup, KINDS, OFFENCES, RTO_VIOLATIONS, rtoFine, sortText, suggest, learned, forecast, retain, TERMS, auditCheck, apply, view, track, login, demand, idCode, whyNot, by, actions: Object.keys(ACT), PLATE };
 if (typeof module !== 'undefined') module.exports = CORE; else root.Core = CORE;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -400,3 +400,25 @@ test('RTO fine schedule, auto-locked officer fines, 3-notice tracking, and 15-da
   assert.equal(sr.status, 'suspended');
   assert.equal(s.drivers.find(d => d.id === sr.id).status, 'suspended');
 });
+
+test('distance-based pickup convenience fee tiers and ride persistence', () => {
+  assert.equal(Core.calcConvenienceFee(0.1, false), 0);
+  assert.equal(Core.calcConvenienceFee(0.2, false), 0);
+  assert.equal(Core.calcConvenienceFee(0.6, true), 0);
+  assert.equal(Core.calcConvenienceFee(0.5, false), 10);
+  assert.equal(Core.calcConvenienceFee(1.0, false), 10);
+  assert.equal(Core.calcConvenienceFee(1.5, false), 15);
+  assert.equal(Core.calcConvenienceFee(2.0, false), 15);
+  assert.equal(Core.calcConvenienceFee(3.0, false), 20);
+  assert.equal(Core.calcConvenienceFee(4.0, false), 25);
+  assert.equal(Core.calcConvenienceFee(10.0, false), 35);
+  const s = make('15:00');
+  const home = [13.952, 75.592]; // away from railway stand
+  const f = Core.fare(s, { standId: 'rly', from: home, to: KSR.to, convenienceFromStand: true, atStand: false, at: NOW });
+  assert.ok(f.nearestStand && f.standDistanceKm > 0.2);
+  assert.equal(f.convenienceFee, Core.calcConvenienceFee(f.standDistanceKm, false));
+  const { id } = act(s, P, 'book', { standId: 'rly', home, pickupLabel: '4th Cross, Vinoba Nagar', convenienceFromStand: true, atStand: false, ...KSR });
+  const t = s.trips.find(x => x.id === id);
+  assert.equal(t.convenienceFee, f.convenienceFee);
+  assert.ok(t.nearestStand && t.standDistanceKm === f.standDistanceKm);
+});

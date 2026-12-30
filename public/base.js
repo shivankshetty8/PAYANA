@@ -128,6 +128,13 @@ const Store = {
     const r = Core.route(from, to), km = Math.round(r.km * 10) / 10;
     return { km, durationMin: Math.max(2, Math.round(km / 22 * 60)), path: r.path, source: 'local' };
   },
+  async reverseGeocode(lat, lon) {
+    if (this.mode === 'server') try { return await this.api(`reverse-geocode?lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}`); } catch (e) { }
+    const pool = [...Core.GEO.stands, ...Core.GEO.places];
+    let best = null, bd = Infinity;
+    pool.forEach(p => { const d = Core.crow([lat, lon], [p.lat, p.lon]); if (d < bd) { bd = d; best = p; } });
+    return { label: best ? `Near ${best.en}, Shivamogga` : `Shivamogga (${(+lat).toFixed(4)}, ${(+lon).toFixed(4)})`, lat, lon, source: 'local' };
+  },
   async geocode(query) {
     if (this.mode === 'server') try { return await this.api('geocode', { query }); } catch (e) { }
     const lq = String(query || '').toLowerCase();
