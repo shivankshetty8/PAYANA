@@ -735,13 +735,39 @@ async function api(req, res, url) {
     return send(res, 200, await reverseGeocode(lat, lon));
   }
   if (p === 'lookup') { limit('look|' + ip, 120, 6e4); return send(res, 200, Core.lookup(S, url.searchParams.get('c'), Core.clock(S, Date.now()))); }
+  if (p === 'drivers/available' && req.method === 'GET') {
+    const a = who(req); if (a.role === 'public') throw { key: 'forbidden', code: 403 };
+    const now = Date.now();
+    const list = (S.drivers || []).filter(d => d.status === 'approved').map(d => {
+      const v = (S.vehicles || []).find(x => x.id === d.vehicleId);
+      const ch = (S.challans || []).filter(c => c.driverId === d.id && c.status === 'unpaid');
+      const cs = (S.cases || []).filter(c => c.driverId === d.id && c.kind !== 'sos');
+      const inc = cs.filter(c => /accident|scrape|fender|obstruct|unsafe/i.test((c.incidentType || '') + ' ' + c.kind));
+      const strikes = Math.min(3, (S.challans || []).filter(c => c.driverId === d.id).length + cs.filter(c => c.finding === 'upheld' || ['Challan Issued', 'Warning Sent'].includes(c.settlementOutcome)).length);
+      const trustBadge = strikes === 0 && ch.length === 0 ? 'Clean Record' : strikes >= 3 ? 'High Risk' : 'Watchlist';
+      const recentIncidentTypes = [...new Set([...ch.map(c => c.offence), ...cs.map(c => c.incidentType || c.kind)])].slice(0, 5);
+      const st = (S.stands || []).find(s => s.id === d.standId);
+      const docSt = Core.buildDocuments(S, d, now, true);
+      const docs = ['dl', 'rc', 'permit', 'fc', 'insurance', 'puc'].map(k => ({ k, st: docSt[k] ? docSt[k].status : 'missing' }));
+      return {
+        id: d.id, name: d.name, kn: d.kn, smg: d.smg || '', plate: v ? v.plate : '-', model: v ? v.model : '',
+        photoUrl: d.photo || d.photoUrl || null, uidType: d.uid ? 'UID' : 'TUID',
+        ownerName: !d.owns ? ((v && v.ownerName) || d.ownerName || 'Vehicle Owner') : null,
+        stand: st ? st.en : 'Shivamogga', isVerified: true,
+        pendingChallansCount: ch.length, pendingFineTotal: ch.reduce((acc, c) => acc + c.amount, 0),
+        disputesCount: cs.length, incidentsCount: inc.length, offenceStrikes: strikes,
+        trustBadge, recentIncidentTypes, docs
+      };
+    });
+    return send(res, 200, { drivers: list });
+  }
   if (p === 'rides/incoming' && req.method === 'GET') {
     const a = who(req); if (a.role !== 'driver') throw { key: 'forbidden', code: 403 };
-    const rides = (S.trips || []).filter(t => t.status === 'requested' && !(t.declinedBy || []).includes(a.id)).map(t => {
+    const rides = (S.trips || []).filter(t => t.status === 'requested' && !(t.declinedBy || []).includes(a.id) && (!t.targetDriverId || t.targetDriverId === a.id)).map(t => {
       const pa = (S.passengers || []).find(x => x.id === t.passengerId);
       const st = (S.stands || []).find(s => s.id === t.standId);
       return {
-        id: t.id, status: t.status, createdAt: t.createdAt || new Date(t.at || Date.now()).toISOString(),
+        id: t.id, status: t.status, isDirect: t.targetDriverId === a.id, createdAt: t.createdAt || new Date(t.at || Date.now()).toISOString(),
         pickup: t.fromName === 'home' ? 'Pinned Pickup' : (st ? st.en : t.fromName),
         drop: t.toName || 'Destination',
         distanceKm: t.fare ? t.fare.km : 0,
@@ -921,6 +947,11 @@ async function api(req, res, url) {
     const next = structuredClone(S), srvNow = Date.now(), out = Core.apply(next, a, b.type, payload, { now: srvNow });
     if (b.type === 'book' || b.type === 'counterBook') {
       const trk = next.trips && next.trips.find(x => x.id === out.id);
+      if (trk) {
+        if (payload.targetDriverId) trk.targetDriverId = String(payload.targetDriverId);
+        if (!Array.isArray(trk.declinedBy)) trk.declinedBy = [];
+        if (!trk.createdAt) trk.createdAt = new Date(srvNow).toISOString();
+      }
       if (trk && trk.fare && !(next.demo && next.demo.clock)) {
         const srvNight = Core.isNightRate(new Date(srvNow));
         if (trk.fare.night !== srvNight) {

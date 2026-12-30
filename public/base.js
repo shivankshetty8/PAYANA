@@ -149,6 +149,18 @@ const Store = {
     const r = Core.route(from, to), km = Math.round(r.km * 10) / 10;
     return { km, durationMin: Math.max(2, Math.round(km / 22 * 60)), path: r.path, source: 'local' };
   },
+  async availableDrivers() {
+    if (this.mode === 'server') {
+      try { const r = await fetch('/api/drivers/available?t=' + Date.now(), { cache: 'no-store', headers: this.token ? { Authorization: 'Bearer ' + this.token } : {} }); if (r.ok) return (await r.json()).drivers || []; } catch (e) { }
+    }
+    return (this.V.cards || []).map(c => ({
+      id: c.id, name: c.name, kn: c.kn, smg: c.smg || '', plate: c.plate, model: c.model, photoUrl: c.photo,
+      uidType: c.idType || 'UID', ownerName: c.isTuid ? c.ownerName : null, stand: 'Shivamogga', isVerified: true,
+      pendingChallansCount: c.challans ? c.challans.count : 0, pendingFineTotal: c.challans ? c.challans.total : 0,
+      disputesCount: 0, incidentsCount: 0, offenceStrikes: 0,
+      trustBadge: c.challans && c.challans.count > 0 ? 'Watchlist' : 'Clean Record', recentIncidentTypes: [], docs: c.docs || []
+    }));
+  },
   async demoAccounts() {
     if (this.mode === 'server') return this.api('demo-accounts');
     const off = Core.offenderStats(this.S, Date.now()).drivers;
