@@ -305,6 +305,24 @@ function populateFullDataset(state) {
     }
   });
 
+  // Ensure at least 3 auto drivers have active pending (unpaid) challans on startup
+  state.challans = state.challans || [];
+  const withUnpaid = new Set(state.challans.filter(c => c.status === 'unpaid' && c.driverId).map(c => c.driverId));
+  if (withUnpaid.size < 3) {
+    const ENSURE = [
+      ['CH-0053', 'D-0002', 'V-0002', 'KA-14-ZY-1074', 'parking', 1000, 41],
+      ['CH-0049', 'D-0003', 'V-0003', 'KA-14-ZY-1111', 'docs', 2000, 12],
+      ['CH-0058', 'D-0005', 'V-0005', 'KA-14-ZY-1185', 'overcharge', 500, 4]
+    ];
+    ENSURE.forEach(([id, did, vid, plate, offence, amount, days]) => {
+      if (withUnpaid.size >= 3 || withUnpaid.has(did)) return;
+      if (!state.challans.some(c => c.id === id)) {
+        state.challans.push({ id, driverId: did, vehicleId: vid, plate, offence, amount, at: now - days * DAY, status: 'unpaid', src: 'import', by: 'SMG-TP-101', notices_sent: 0, notice_history: [] });
+        withUnpaid.add(did);
+        changed = true;
+      }
+    });
+  }
   // Backfill anonymous refs (ANON-CASE-XXXX) & Formal Police Notices for all existing seeded disputes
   (state.cases || []).forEach(c => {
     if (!c.anonRef) { c.anonRef = 'ANON-CASE-' + String(c.id).replace(/\D/g, '').padStart(4, '0'); c.isAnonymous = true; c.complainantLabel = 'Anonymous Passenger'; changed = true; }
