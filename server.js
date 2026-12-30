@@ -20,6 +20,7 @@ if (supabase.configured && supabase.isPublishableKey) console.warn('Warning: SUP
 const PORT = process.env.PORT || 3000, DIR = process.env.DATA_DIR || path.join(__dirname, 'data'), DEMO = process.env.DEMO !== '0', PUB = path.join(__dirname, 'public');
 const GEMINI_KEY = process.env.GEMINI_API_KEY || '', SMS_URL = process.env.SMS_PROVIDER_URL || '', SMS_KEY = process.env.SMS_API_KEY || '', MAPS_KEY = process.env.MAPS_API_KEY || '', GEOAPIFY_KEY = process.env.GEOAPIFY_API_KEY || '';
 const RTO_URL = process.env.RTO_ECHALLAN_API_URL || '', RTO_KEY = process.env.RTO_ECHALLAN_API_KEY || '';
+const FAST2SMS_KEY = process.env.FAST2SMS_API_KEY || '', TWILIO_SID = process.env.TWILIO_ACCOUNT_SID || '', TWILIO_TOKEN = process.env.TWILIO_AUTH_TOKEN || '', TWILIO_FROM = process.env.TWILIO_PHONE_NUMBER || '';
 fs.mkdirSync(DIR, { recursive: true });
 
 /* ---- encrypted storage: AES-256-GCM, key from DATA_KEY or a private file ---- */
@@ -595,6 +596,53 @@ async function reverseGeocode(lat, lon) {
   const label = best ? `Near ${best.en}, Shivamogga` : `Shivamogga (${(+lat).toFixed(4)}, ${(+lon).toFixed(4)})`;
   return { label, lat: +lat, lon: +lon, source: 'local' };
 }
+const permitPdfToken = id => crypto.createHmac('sha256', KEY).update('npdf|' + id).digest('hex').slice(0, 32);
+function verifyPermitPdfToken(id, token) {
+  if (!token || typeof token !== 'string') return false;
+  const exp = permitPdfToken(id);
+  return token.length === exp.length && crypto.timingSafeEqual(Buffer.from(token), Buffer.from(exp));
+}
+async function sendPermitSms(phone, text) {
+  const num = String(phone || '').replace(/\D/g, '').slice(-10);
+  if (!num) return 'queued_device_sms';
+  if (FAST2SMS_KEY && typeof fetch === 'function') {
+    try {
+      const r = await fetch('https://www.fast2sms.com/dev/bulkV2', {
+        method: 'POST',
+        headers: { authorization: FAST2SMS_KEY, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ route: 'q', message: text, language: 'english', numbers: num })
+      });
+      if (r.ok) return 'sent';
+    } catch (e) { console.error('Fast2SMS failed:', e.message); }
+  }
+  if (TWILIO_SID && TWILIO_TOKEN && TWILIO_FROM && typeof fetch === 'function') {
+    try {
+      const auth = Buffer.from(`${TWILIO_SID}:${TWILIO_TOKEN}`).toString('base64');
+      const body = new URLSearchParams({ To: '+91' + num, From: TWILIO_FROM, Body: text }).toString();
+      const r = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(TWILIO_SID)}/Messages.json`, {
+        method: 'POST',
+        headers: { Authorization: 'Basic ' + auth, 'Content-Type': 'application/x-www-form-urlencoded' },
+        body
+      });
+      if (r.ok) return 'sent';
+    } catch (e) { console.error('Twilio SMS failed:', e.message); }
+  }
+  if (SMS_URL && SMS_KEY && await sendSms(num, text)) return 'sent';
+  return 'queued_device_sms';
+}
+function renderPermitHtml(pm, d, v, host) {
+  const escH = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const isTuid = d && (!d.owns || (!d.uid && !!d.tuid));
+  const ownerName = isTuid ? ((v && v.ownerName) || d.ownerName || 'Vehicle Owner') : (d ? d.name : '');
+  const pSrc = d && (d.photo || d.photoUrl);
+  const photoTag = pSrc ? `<img src="${escH(pSrc)}" alt="${escH(d.name)}" style="width:92px;height:112px;object-fit:cover;border:1px solid #C7C3B8;border-radius:4px">` : '';
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Night Permit ${escH(pm.no || pm.id)}</title><style>body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#F8F7F4;color:#1A1A1A;margin:0;padding:24px}.sheet{max-width:760px;margin:0 auto;background:#fff;border:1px solid #D5D1C7;border-radius:8px;overflow:hidden}.hd{background:#1B2B44;color:#fff;padding:20px 24px}.hd h1{margin:0;font-size:20px}.hd p{margin:4px 0 0;font-size:13px;color:#D7DEE9}.bd{padding:24px;display:grid;gap:18px}.id{display:flex;gap:16px;align-items:center;background:#F8F7F4;border:1px solid #E5E3DC;border-radius:6px;padding:14px}table{width:100%;border-collapse:collapse;font-size:14px}td{padding:10px 12px;border:1px solid #E5E3DC}td:first-child{font-weight:700;color:#5C5C5C;width:40%}.stamp{border:2px solid #0F5F42;background:#EAF3EE;color:#0F5F42;padding:14px 18px;border-radius:6px;font-weight:800;font-size:18px;text-align:center}.act{padding:0 24px 20px;display:flex;gap:10px}.btn{background:#1B2B44;color:#fff;border:0;border-radius:6px;padding:10px 16px;font-weight:700;cursor:pointer}@media print{body{background:#fff;padding:0}.act{display:none}.sheet{border:0}}</style></head><body><div class="sheet"><div class="hd"><h1>SHIVAMOGGA TRAFFIC POLICE</h1><p>PAYANA NIGHT DUTY VERIFICATION CERTIFICATE · Permit ${escH(pm.no || pm.id)}</p></div><div class="bd"><div class="id">${photoTag}<div><div style="font-size:20px;font-weight:800">${escH(d ? d.name : pm.driverId)}</div><div style="font-size:13px;color:#5C5C5C;margin-top:4px">${isTuid ? 'TUID · Rented Auto (Owner: ' + escH(ownerName) + ')' : 'UID · Owner-Driver'}</div><div style="font-size:14px;font-weight:700;margin-top:6px">Plate: ${escH(v ? v.plate : '-')} · SMG: ${escH(d && d.smg || '-')}</div></div></div><table><tr><td>Permit ID</td><td>${escH(pm.no || pm.id)}</td></tr><tr><td>Valid Night Window</td><td>22:00 – 05:00 IST</td></tr><tr><td>Valid Dates</td><td>${escH(pm.from)} to ${escH(pm.to)}</td></tr><tr><td>Operating Area</td><td>${escH(pm.area || 'Shivamogga City')}</td></tr><tr><td>Approved By</td><td>${escH(pm.by || 'SMG-TP-101')} (Shivamogga Traffic Police)</td></tr><tr><td>Verification Hash</td><td style="font-family:monospace">${escH(pm.hash || '-')}</td></tr></table><div class="stamp">CLEARED FOR NIGHT OPERATION (APPROVED)</div></div><div class="act"><button class="btn" onclick="window.print()">Print / Save as PDF</button></div></div></body></html>`;
+}
+function publicBaseUrl(req) {
+  const proto = req.headers['x-forwarded-proto'] || 'http';
+  const host = req.headers['x-forwarded-host'] || req.headers.host || ('localhost:' + PORT);
+  return `${proto}://${host}`;
+}
 const body = req => new Promise((ok, no) => { let b = ''; req.on('data', d => { b += d; if (b.length > 1.5e6) { req.destroy(); no({ key: 'bad', code: 413 }); } }); req.on('end', () => { try { ok(b ? JSON.parse(b) : {}); } catch (e) { no({ key: 'bad' }); } }); });
 const send = (res, code, o) => { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(o)); };
 const tell = () => live.forEach(r => r.write('data: ' + S.rev + '\n\n'));
@@ -635,6 +683,17 @@ async function api(req, res, url) {
     return;
   }
   if (p === 'state') { limit('st|' + ip, 300, 6e4); return send(res, 200, Core.view(S, who(req))); }
+  const pdfm = /^night-permits\/([^/]+)\/pdf$/.exec(p);
+  if (pdfm) {
+    const pid = decodeURIComponent(pdfm[1]), tok = url.searchParams.get('token') || '';
+    if (!verifyPermitPdfToken(pid, tok)) return send(res, 403, { error: 'forbidden' });
+    const pm = (S.permits || []).find(x => x.id === pid || x.no === pid);
+    if (!pm) return send(res, 404, { error: 'bad' });
+    const d = (S.drivers || []).find(x => x.id === pm.driverId);
+    const v = (S.vehicles || []).find(x => x.id === pm.vehicleId);
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+    return res.end(renderPermitHtml(pm, d, v, publicBaseUrl(req)));
+  }
   if (p === 'demo-accounts') {
     if (!DEMO) throw { key: 'forbidden', code: 403 };
     limit('da|' + ip, 60, 6e4);
@@ -755,6 +814,26 @@ async function api(req, res, url) {
     S = next;
     if (['complain', 'book', 'counterBook', 'addChallans', 'sendChallanNotice', 'suspendByChallan', 'setChallan', 'decideDoc', 'decideReg', 'decidePermit', 'submitDoc', 'updateProfile'].includes(b.type) || String(b.type).startsWith('register')) write();
     else save();
+    if (b.type === 'decidePermit' && payload.do === 'approve') {
+      const pm = (S.permits || []).find(x => x.id === payload.id);
+      const drv = pm && (S.drivers || []).find(x => x.id === pm.driverId);
+      const veh = pm && (S.vehicles || []).find(x => x.id === pm.vehicleId);
+      if (pm && drv) {
+        const pdfUrl = `${publicBaseUrl(req)}/api/night-permits/${encodeURIComponent(pm.id)}/pdf?token=${permitPdfToken(pm.id)}`;
+        const smsText = `Payana Shivamogga Traffic Police: Your Night Permit (${pm.no || pm.id}) for ${veh ? veh.plate : 'your auto'} is APPROVED (22:00-05:00 IST). Download PDF: ${pdfUrl}`;
+        const smsStatus = await sendPermitSms(drv.phone, smsText);
+        pm.pdfUrl = pdfUrl; pm.smsText = smsText; pm.smsStatus = smsStatus; pm.smsAt = Date.now();
+        S.notes.push({
+          id: 'N-NP-' + pm.id + '-' + Date.now(),
+          to: drv.id, sender: 'Shivamogga Traffic Police',
+          subject: `Night Permit Approved — ${pm.no || pm.id}`,
+          en: smsText, kn: `ನಿಮ್ಮ ರಾತ್ರಿ ಪರವಾನಗಿ (${pm.no || pm.id}) ಅನುಮೋದನೆಯಾಗಿದೆ. PDF: ${pdfUrl}`,
+          at: Date.now(), go: 'dpermit', pdfUrl, smsStatus
+        });
+        out.pdfUrl = pdfUrl; out.smsStatus = smsStatus; out.smsText = smsText;
+        write();
+      }
+    }
     if (String(b.type).startsWith('register')) { out.actor = { role: out.role, id: out.id }; out.token = session(out.actor); write(); }
     if (b.type === 'eraseMe') { for (const [k, s] of sessions) if (s.actor.id === a.id) sessions.delete(k); setTimeout(() => { write(); }, 0); }
     if (b.type === 'saveUser') for (const [k, s] of sessions) { const u = S.users.find(x => x.id === s.actor.id); if (u && !u.active) sessions.delete(k); }
