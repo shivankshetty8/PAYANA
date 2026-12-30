@@ -717,6 +717,35 @@ async function api(req, res, url) {
     return send(res, 200, await reverseGeocode(lat, lon));
   }
   if (p === 'lookup') { limit('look|' + ip, 120, 6e4); return send(res, 200, Core.lookup(S, url.searchParams.get('c'), Core.clock(S, Date.now()))); }
+  const rideGetM = /^rides\/([^/]+)$/.exec(p);
+  if (rideGetM && req.method === 'GET') {
+    const a = who(req); if (a.role === 'public') throw { key: 'forbidden', code: 403 };
+    const id = decodeURIComponent(rideGetM[1]);
+    const t = (S.trips || []).find(x => x.id === id);
+    if (!t) return send(res, 404, { error: 'bad' });
+    if (a.role === 'passenger' && t.passengerId !== a.id) throw { key: 'forbidden', code: 403 };
+    if (a.role === 'driver' && t.driverId !== a.id) throw { key: 'forbidden', code: 403 };
+    const dr = (S.drivers || []).find(d => d.id === t.driverId);
+    const out = Object.assign({}, t, {
+      otp: a.role === 'driver' ? undefined : t.otp,
+      startPin: a.role === 'driver' ? undefined : t.otp,
+      driverPhone: dr && ['accepted', 'arriving', 'arrived', 'riding'].includes(t.status) ? dr.phone : null,
+      card: dr ? Core.card(S, dr, Date.now()) : null
+    });
+    return send(res, 200, out);
+  }
+  const rideActM = /^rides\/([^/]+)\/(accept|decline|start|complete)$/.exec(p);
+  if (rideActM && req.method === 'POST') {
+    const a = who(req); if (a.role !== 'driver') throw { key: 'forbidden', code: 403 };
+    const id = decodeURIComponent(rideActM[1]), actName = rideActM[2];
+    const bRide = await body(req);
+    const doMap = { accept: 'accept', decline: 'decline', start: 'start', complete: 'end' };
+    const next = structuredClone(S);
+    const out = Core.apply(next, a, 'tripStep', { id, do: doMap[actName], otp: bRide.startPin || bRide.otp }, { now: Date.now() });
+    S = next; write(); tell();
+    const trk = (S.trips || []).find(x => x.id === id);
+    return send(res, 200, Object.assign({ ok: true, id, status: trk ? trk.status : undefined }, out || {}));
+  }
   if (p === 'track') { limit('trk|' + ip, 30, 6e4); return send(res, 200, Core.track(S, url.searchParams.get('id')) || {}); }
   if (req.method !== 'POST') return send(res, 404, { error: 'bad' });
   const b = await body(req);

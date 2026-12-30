@@ -195,20 +195,29 @@ function startGpsWatch() {
 }
 /* Auto-refresh "Check the fare" every 60 seconds so Day/Night flips automatically at 22:00 and 05:00 IST */
 setInterval(() => { if ($('#farebox')) soft(); }, 60000);
-/* ---------- plays the driver in the demo, and swaps an auto that does not move ---------- */
+/* Poll every 2 seconds for explicit driver accept (Passenger waiting) and incoming requests (Driver dashboard) */
+let ridePollBusy = false;
+setInterval(async () => {
+  if (ridePollBusy || Store.mode !== 'server' || !Store.V || !Store.V.me) return;
+  const isPassWait = Store.actor.role === 'passenger' && liveTrip() && liveTrip().status === 'requested';
+  const isDrv = Store.actor.role === 'driver';
+  if (!isPassWait && !isDrv) return;
+  ridePollBusy = true;
+  try { await Store.pull(); Store.tell(); } catch (e) { }
+  ridePollBusy = false;
+}, 2000);
+/* ---------- live auto animation (NEVER auto-accepts rides; driver must explicitly accept) ---------- */
 let ticking = false;
 setInterval(async () => {
-  Object.values(Maps.m).forEach(o => { if (o.car && o.div.isConnected) moveCar(o); });
+  Object.values(Maps.m).forEach(o => { if (o.car && o.trip && o.trip.status !== 'requested' && o.div.isConnected) moveCar(o); });
   if (Store.actor.role === 'driver' && Store.V.me && Store.V.settings.demo && (Store.V.me.online || (Store.V.trips || []).some(x => LIVE.includes(x.status))) && Date.now() - lastGpsSent > 15000) {
     const dt = (Store.V.trips || []).find(x => LIVE.includes(x.status)), st = stand(Store.V.me.standId);
     const p = dt && dt.path ? Maps.along(dt.path, Math.min(0.95, ((Date.now() / 1000) % 30) / 30)) : st ? [st.lat + Math.sin(Date.now() / 9000) * 0.0012, st.lon + Math.cos(Date.now() / 9000) * 0.0012] : null;
     if (p) { lastGpsSent = Date.now(); Store.act('updateGps', { lat: p[0], lon: p[1], src: 'sim' }).catch(() => { }); }
   }
-  if (ticking || Store.actor.role !== 'passenger' || !Store.V.me) return; const t = liveTrip(); if (!t) return; const l = t.log[t.log.length - 1], k = Store.now() - l.at, demo = Store.V.settings.demo;
+  if (ticking || Store.actor.role !== 'passenger' || !Store.V.me) return; const t = liveTrip(); if (!t) return; const l = t.log[t.log.length - 1], k = Store.now() - l.at;
   const stall = t.stalled || (t.status === 'accepted' && k > Store.V.settings.stallSec * 1e3); if (t.stalled && !ui.stallAt) ui.stallAt = Date.now(); if (!t.stalled) ui.stallAt = null;
   if (stall) { const left = t.stalled ? Math.ceil((1e4 - (Date.now() - ui.stallAt)) / 1e3) : 0, e = $('#stallT'); if (e) e.textContent = L(`Finding another auto in ${Math.max(0, left)} s`, `${Math.max(0, left)} ಸೆಕೆಂಡ್‌ನಲ್ಲಿ ಬೇರೆ ಆಟೋ`); if (left <= 0) { ticking = true; ui.stallAt = null; await run('reassign', { id: t.id }); ticking = false; } return; }
-  if (!demo || ui.auto === false) return; const wait = { requested: 2800, accepted: 2500, arriving: DUR.arriving, arrived: t.checked && t.checked.ok ? 2500 : Infinity, riding: DUR.riding }[t.status];
-  if (k > wait) { ticking = true; await run('demoDriver', { id: t.id }); ticking = false; }
 }, 500);
 
 /* ---------- events ---------- */

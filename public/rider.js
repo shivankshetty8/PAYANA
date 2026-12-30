@@ -70,7 +70,7 @@ A.book = async () => {
     if (!/^[5-9]\d{9}$/.test(String(F('b_rphone') || '').replace(/\D/g, ''))) return toast(errText({ key: 'badPhone' }), 1);
   }
   const o = await run('book', { standId: F('bs', 'rly'), driverId: ui.f.ba || null, home: ui.f.bh || null, pickupLabel: ui.f.pickupLabel || null, convenienceFromStand: true, atStand: !ui.f.bh, to: [d.lat, d.lon], toName: d.en, women: Store.V.me.women, consentRisks: !!F('crisk'), forOther, riderName: F('b_rname'), riderPhone: F('b_rphone'), kmOverride: ui.lastRoute && ui.lastRoute.km, pathOverride: ui.lastRoute && ui.lastRoute.path, durationMin: ui.lastRoute && ui.lastRoute.durationMin, stepsOverride: ui.lastRoute && ui.lastRoute.steps });
-  if (o) { ui.f.ba = ''; delete ui.f.crisk; delete ui.f.b_other; delete ui.f.b_rname; delete ui.f.b_rphone; ui.done = o.id; ui.auto = true; scrollTo(0, 0); render(); }
+  if (o) { ui.f.ba = ''; delete ui.f.crisk; delete ui.f.b_other; delete ui.f.b_rname; delete ui.f.b_rphone; ui.done = o.id; ui.auto = false; scrollTo(0, 0); render(); }
 };
 const DUR = { arriving: 9e3, riding: 14e3 };
 function pTrip(t) {
@@ -78,6 +78,11 @@ function pTrip(t) {
   SAY = can ? L('This ride was cancelled.', 'ಈ ಸವಾರಿ ರದ್ದಾಗಿದೆ.') : L(`${D.st[t.status][0]}. Driver ${t.expect.name}, plate ${t.expect.plate}. Fare ${t.fare.total} rupees.` + (t.status === 'arrived' ? ` Check the auto, then give the driver the ride code ${t.otp.split('').join(' ')}.` : ''), `${D.st[t.status][1]}. ಚಾಲಕ ${c.kn || t.expect.name}. ದರ ${t.fare.total} ರೂಪಾಯಿ.` + (t.status === 'arrived' ? ` ಆಟೋ ಪರಿಶೀಲಿಸಿ, ನಂತರ ಸವಾರಿ ಕೋಡ್ ${t.otp.split('').join(' ')} ಚಾಲಕರಿಗೆ ಹೇಳಿ.` : ''));
   if (can) return `<h1 class="h1">${L('Ride cancelled', 'ಸವಾರಿ ರದ್ದಾಗಿದೆ')}</h1><p class="note">${last.by === 'none' ? L('No other permitted auto was free.', 'ಬೇರೆ ಅನುಮತಿ ಇರುವ ಆಟೋ ಖಾಲಿ ಇರಲಿಲ್ಲ.') : L('You were not charged.', 'ಯಾವುದೇ ಶುಲ್ಕ ಇಲ್ಲ.')}</p>${btn('newRide', L('Book again', 'ಮತ್ತೆ ಬುಕ್ ಮಾಡಿ'), 'f')}`;
   if (done) return pDone(t);
+  if (t.status === 'requested') {
+    TITLE = L('Waiting for driver…', 'ಚಾಲಕರಿಗಾಗಿ ಕಾಯುತ್ತಿದೆ…');
+    SAY = L('Waiting for the auto driver to accept your ride request.', 'ಆಟೋ ಚಾಲಕರು ನಿಮ್ಮ ಸವಾರಿ ಒಪ್ಪಲು ಕಾಯುತ್ತಿದೆ.');
+    return `<section class="card pad st" style="max-width:34rem;margin:0 auto"><div class="row" style="gap:.75rem"><span class="spin" aria-hidden="true"></span><div><h1 class="h2">${L('Waiting for auto driver to accept…', 'ಆಟೋ ಚಾಲಕರು ಒಪ್ಪಲು ಕಾಯುತ್ತಿದೆ…')}</h1><p class="ty">${L('Your request has been sent to the driver. Live tracking and your 4-digit Start PIN will appear once accepted.', 'ನಿಮ್ಮ ವಿನಂತಿ ಚಾಲಕರಿಗೆ ಕಳುಹಿಸಲಾಗಿದೆ. ಅವರು ಒಪ್ಪಿದ ತಕ್ಷಣ ಲೈವ್ ಟ್ರ್ಯಾಕಿಂಗ್ ಕಾಣಿಸುತ್ತದೆ.')}</p></div></div><dl class="kv"><dt>${L('Pickup', 'ಪಿಕಪ್')}</dt><dd class="b">${esc(fromName(t))}</dd><dt>${L('Drop', 'ಡ್ರಾಪ್')}</dt><dd class="b">${esc(toName(t))}</dd><dt>${L('Distance', 'ದೂರ')}</dt><dd class="num">${t.fare.km} km</dd><dt>${L('Upfront Fare', 'ಮುಂಗಡ ದರ')}</dt><dd class="b num">${inr(t.fare.total)}</dd><dt>${L('Requested Auto', 'ಕೋರಿದ ಆಟೋ')}</dt><dd><span class="plate">${esc(t.expect.plate)}</span> · ${esc(t.expect.name)}</dd></dl>${btn('cancel', L('Cancel Request', 'ವಿನಂತಿ ರದ್ದು ಮಾಡಿ'), 'd f')}</section>`;
+  }
   const re = [...t.log].reverse().find(l => l.why), stallWait = t.stalled || (t.status === 'accepted' && Store.now() - last.at > Store.V.settings.stallSec * 1e3);
   const TRACK = [['assigned', L('Driver Assigned', 'ಚಾಲಕ ನಿಯೋಜಿತ')], ['arriving', L('Arriving', 'ಬರುತ್ತಿದೆ')], ['riding', L('On Trip', 'ಪ್ರಯಾಣದಲ್ಲಿ')], ['completed', L('Reached', 'ತಲುಪಿದೆ')]];
   const trackIdx = t.status === 'riding' ? 2 : (t.status === 'arriving' || t.status === 'arrived') ? 1 : t.status === 'completed' ? 3 : 0;
