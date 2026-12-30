@@ -4,7 +4,21 @@ const PUBLIC_URL = 'https://claude.ai/artifact/TFd2ouPNyGfSapQRmN1tCc'; /* set t
 const $ = (s, r) => (r || document).querySelector(s), $$ = (s, r) => [...(r || document).querySelectorAll(s)];
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const mem = {}, keep = { get(k, d) { try { const v = localStorage.getItem('sari.' + k); return v == null ? (k in mem ? mem[k] : d) : JSON.parse(v); } catch (e) { return k in mem ? mem[k] : d; } }, set(k, v) { mem[k] = v; try { localStorage.setItem('sari.' + k, JSON.stringify(v)); } catch (e) { } } };
-const tabKeep = { get(k) { try { return JSON.parse(localStorage.getItem('sari.' + k)); } catch (e) { return mem['t.' + k] || null; } }, set(k, v) { mem['t.' + k] = v; try { if (v == null) localStorage.removeItem('sari.' + k); else localStorage.setItem('sari.' + k, JSON.stringify(v)); } catch (e) { } } };
+const tabKeep = {
+  get(k) {
+    try { const l = localStorage.getItem('sari.' + k); if (l != null) return JSON.parse(l); } catch (e) { }
+    try { const s = sessionStorage.getItem('sari.' + k); if (s != null) return JSON.parse(s); } catch (e) { }
+    return mem['t.' + k] || null;
+  },
+  set(k, v, persist) {
+    mem['t.' + k] = v;
+    try {
+      if (v == null) { localStorage.removeItem('sari.' + k); sessionStorage.removeItem('sari.' + k); }
+      else if (persist === false) { localStorage.removeItem('sari.' + k); sessionStorage.setItem('sari.' + k, JSON.stringify(v)); }
+      else { sessionStorage.removeItem('sari.' + k); localStorage.setItem('sari.' + k, JSON.stringify(v)); }
+    } catch (e) { }
+  }
+};
 
 /* ---------- language: English and Kannada are written side by side in the code; Hindi and Urdu come from lang.js, looked up by the English line ---------- */
 const LANGS = [['en', 'English', 'en-IN'], ['kn', 'ಕನ್ನಡ', 'kn-IN'], ['hi', 'हिन्दी', 'hi-IN'], ['ur', 'اردو', 'ur-IN']], TRX = typeof TR === 'undefined' ? {} : TR;
@@ -99,7 +113,14 @@ const Store = {
   refresh() { this.V = Core.view(this.S, this.actor); if (this.actor.id && !this.V.me) { this.setActor({ role: 'public' }); } },
   tell() { this.subs.forEach(f => f()); },
   gen: 0,
-  setActor(a, token) { this.gen++; this.actor = a; this.token = token || null; tabKeep.set('session', { actor: a, token: this.token, dpdpAt: this.dpdpAt || null, dpdpVer: this.dpdpVer || null }); if (this.mode !== 'server') this.V = Core.view(this.S, a); },
+  setActor(a, token, remember) {
+    this.gen++; this.actor = a; this.token = token || null;
+    const rem = remember !== undefined ? !!remember : (this.remember !== false);
+    this.remember = rem;
+    if (a.role === 'public') tabKeep.set('session', null);
+    else tabKeep.set('session', { actor: a, token: this.token, dpdpAt: this.dpdpAt || null, dpdpVer: this.dpdpVer || null, remember: rem }, rem);
+    if (this.mode !== 'server') this.V = Core.view(this.S, a);
+  },
   async api(path, body) { let r; try { r = await fetch('api/' + path, { method: body ? 'POST' : 'GET', headers: Object.assign({ 'Content-Type': 'application/json' }, this.token ? { Authorization: 'Bearer ' + this.token } : {}), body: body ? JSON.stringify(body) : undefined, cache: 'no-store' }); } catch (e) { throw { key: 'net' }; } const j = await r.json().catch(() => ({})); if (!r.ok) { if (r.status === 401) { this.setActor({ role: 'public' }); } throw { key: j.error || 'net' }; } return j; },
   /* an answer asked for before a log in or log out is thrown away and asked again */
   async pull() { const g = this.gen; const v = await this.api('state'); if (g !== this.gen) return this.pull(); this.V = v; if (this.actor.id && !v.me) this.setActor({ role: 'public' }); },
@@ -115,7 +136,7 @@ const Store = {
   async push() { if (this.busy) { this.again = true; return; } this.busy = true; try { do { this.again = false; await this.cloud.set({ json: JSON.stringify(this.S), at: Date.now() }); } while (this.again); } catch (e) { this.cloud = null; this.mode = 'local'; } this.busy = false; },
   async reset() { if (this.mode === 'server') { await this.api('reset', {}); this.setActor({ role: 'public' }); await this.pull(); } else { this.S = this.fresh(); this.setActor({ role: 'public' }); this.save(); this.refresh(); } this.tell(); },
   async otp(role, id, dpdp) { if (this.mode === 'server') return this.api('otp', { role, id, dpdp: !!dpdp }); const x = Core.login(this.S, role, id), c = String(100000 + Math.floor(Math.random() * 9e5)); this.otps[role + id] = { c, actor: x.actor, t: Date.now(), n: 0, dpdpAt: dpdp ? Date.now() : null, dpdpVer: dpdp ? Core.TERMS : null }; return { to: '••••• •' + x.phone.slice(-4), demo: c }; },
-  async verify(role, id, c) { if (this.mode === 'server') { const o = await this.api('verify', { role, id, code: c }); this.dpdpAt = o.dpdpAt; this.dpdpVer = o.dpdpVer; this.setActor(o.actor, o.token); await this.pull(); return o.actor; } const x = this.otps[role + id]; if (!x || x.n > 5) throw { key: 'slow' }; if (x.c !== String(c).trim()) { x.n++; throw { key: 'badCode' }; } delete this.otps[role + id]; this.dpdpAt = x.dpdpAt; this.dpdpVer = x.dpdpVer; this.setActor(x.actor); this.refresh2(x.actor); return x.actor; },
+  async verify(role, id, c, remember) { const rem = remember !== false; if (this.mode === 'server') { const o = await this.api('verify', { role, id, code: c }); this.dpdpAt = o.dpdpAt; this.dpdpVer = o.dpdpVer; this.setActor(o.actor, o.token, rem); await this.pull(); return o.actor; } const x = this.otps[role + id]; if (!x || x.n > 5) throw { key: 'slow' }; if (x.c !== String(c).trim()) { x.n++; throw { key: 'badCode' }; } delete this.otps[role + id]; this.dpdpAt = x.dpdpAt; this.dpdpVer = x.dpdpVer; this.setActor(x.actor, null, rem); this.refresh2(x.actor); return x.actor; },
   refresh2(a) { this.V = Core.view(this.S, a); },
   async lookup(c) { return this.mode === 'server' ? this.api('lookup?c=' + encodeURIComponent(c)) : Core.lookup(this.S, c, Core.clock(this.S, Date.now())); },
   async track(id) { return this.mode === 'server' ? this.api('track?id=' + encodeURIComponent(id)) : Core.track(this.S, id); },
@@ -251,6 +272,77 @@ async function pdfPage(name, draw) {
   const img = src => new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });
   const svg = s => img('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(s.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" ')));
   await draw(g, T, img, svg); const { jsPDF } = window.jspdf, p = new jsPDF({ unit: 'pt', format: 'a4' }); p.addImage(c.toDataURL('image/jpeg', .9), 'JPEG', 0, 0, 595.28, 841.89); await saveFile(name, p.output('blob'));
+}
+async function nightVerifyPdf(d, v, officer, state) {
+  const now = Date.now(), nowIso = new Date(now).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' });
+  const certId = 'SMG-NV-2026-' + String(Math.abs(parseInt(Core.sha256(d.id + now).slice(0, 6), 16) % 9000) + 1000);
+  const docs = Core.buildDocuments(state, d, now, false);
+  const un = (state.challans || []).filter(c => c.driverId === d.id && c.status === 'unpaid');
+  const offRow = (Core.offenderStats(state, now).drivers || []).find(x => x.driverId === d.id) || { totalOffences: un.length, strikes: un.length };
+  const pm = Core.activePermit(state, d, now);
+  const docsValid = ['dl', 'rc', 'permit', 'fc', 'puc', 'insurance'].every(k => docs[k] && ['valid', 'soon'].includes(docs[k].status));
+  const cleared = d.status === 'approved' && docsValid && !!pm && offRow.strikes < 3;
+  const isTuid = !d.owns || (!d.uid && !!d.tuid);
+  const ownerStr = isTuid ? ((v && v.ownerName) || d.ownerName || 'Vehicle Owner') : d.name;
+
+  await pdfPage(certId + '.pdf', async (g, T, img, svg) => {
+    g.fillStyle = '#1B2B44'; g.fillRect(0, 0, 1240, 196);
+    T('SHIVAMOGGA TRAFFIC POLICE', 72, 74, 40, 800, '#FFFFFF');
+    T('PAYANA NIGHT VERIFICATION CERTIFICATE', 72, 124, 28, 700, '#D7DEE9');
+    T('Certificate ID: ' + certId, 72, 166, 22, 600, '#FFFFFF');
+    T('IST: ' + nowIso, 820, 166, 20, 500, '#D7DEE9');
+
+    // Driver Identity Block
+    g.fillStyle = '#F8F7F4'; g.fillRect(60, 232, 1120, 250);
+    g.strokeStyle = '#D5D1C7'; g.lineWidth = 2; g.strokeRect(60, 232, 1120, 250);
+    const pSrc = d.photo || d.photoUrl;
+    const pImg = pSrc && await img(pSrc);
+    if (pImg) { g.drawImage(pImg, 90, 260, 150, 190); g.strokeRect(90, 260, 150, 190); }
+    else { g.fillStyle = '#E7E4DC'; g.fillRect(90, 260, 150, 190); T((d.name || 'DR').slice(0, 2).toUpperCase(), 132, 370, 52, 700, '#1A1A1A'); }
+
+    T(d.name, 276, 294, 38, 800, '#1A1A1A');
+    T(isTuid ? `TUID · Rented Auto (Owner: ${ownerStr})` : 'UID · Owner-Driver', 276, 336, 24, 700, '#5C5C5C');
+    T('ID: ' + (Core.idCode(d) || '-') + '   ·   SMG: ' + (d.smg || '-'), 276, 378, 24, 600, '#1A1A1A');
+    T('Vehicle Reg No: ' + (v ? v.plate : '-') + '   ·   Mobile: ' + (d.phone || '-'), 276, 420, 24, 600, '#1A1A1A');
+    T('Model: ' + (v ? v.model : '-'), 276, 458, 21, 500, '#5C5C5C');
+
+    const q = await svg(qrSvg(codeUrl(Core.idCode(d) || d.id)));
+    if (q) g.drawImage(q, 990, 272, 160, 160);
+
+    // Verification Checklist Table
+    T('VERIFICATION CHECKLIST', 60, 540, 24, 800, '#1B2B44');
+    const rows = [
+      ['Night Duty Window', '22:00 – 05:00 IST'],
+      ['Active Night Permit', pm ? `VALID (${pm.from} to ${pm.to})` : 'NOT ISSUED / EXPIRED'],
+      ['Driving Licence (DL)', docs.dl ? `${docs.dl.status.toUpperCase()} (${docs.dl.number || '-'})` : 'MISSING'],
+      ['RC / Permit / FC / PUC / Ins.', ['rc', 'permit', 'fc', 'puc', 'insurance'].map(k => `${k.toUpperCase()}: ${docs[k] ? docs[k].status.toUpperCase() : 'N/A'}`).join('  |  ')],
+      ['Pending Challans', `${un.length} unpaid (₹${un.reduce((a, c) => a + c.amount, 0)})`],
+      ['Offence Strike Count', `${Math.min(3, offRow.strikes || 0)} / 3 (${offRow.totalOffences || 0} total offences)`]
+    ];
+    let y = 570;
+    rows.forEach(([k, val]) => {
+      g.fillStyle = '#FFFFFF'; g.fillRect(60, y, 1120, 68);
+      g.strokeStyle = '#E5E3DC'; g.lineWidth = 1.5; g.strokeRect(60, y, 1120, 68);
+      T(k, 84, y + 42, 23, 700, '#5C5C5C');
+      T(val, 420, y + 42, 22, 700, '#1A1A1A', 730);
+      y += 68;
+    });
+
+    // Final Verdict Stamp
+    const vy = y + 60;
+    g.fillStyle = cleared ? '#EAF3EE' : '#FAECEC';
+    g.strokeStyle = cleared ? '#0F5F42' : '#A6261E';
+    g.lineWidth = 4; g.fillRect(60, vy, 1120, 112); g.strokeRect(60, vy, 1120, 112);
+    T(cleared ? 'CLEARED FOR NIGHT OPERATION' : 'RESTRICTED / ACTION REQUIRED', 100, vy + 68, 40, 800, cleared ? '#0F5F42' : '#A6261E');
+
+    // Verifying Officer Block
+    const oy = vy + 185;
+    T('VERIFYING TRAFFIC POLICE OFFICER', 60, oy, 20, 700, '#5C5C5C');
+    T(`${officer ? officer.name : 'Traffic Officer'}  ·  Badge: ${officer ? officer.id : 'SMG-TP-101'}  ·  Station: ${officer ? officer.station : 'East'}, Shivamogga`, 60, oy + 42, 24, 700, '#1A1A1A');
+    g.strokeStyle = '#1A1A1A'; g.lineWidth = 2; g.beginPath(); g.moveTo(60, oy + 128); g.lineTo(420, oy + 128); g.stroke();
+    T('Digital Verification Signature', 60, oy + 158, 19, 600, '#5C5C5C');
+    T('Payana · Shivamogga Traffic Police (KA-14) · Official Verification Record', 60, 1690, 20, 500, '#5C5C5C');
+  });
 }
 async function permitPdf(x, d, v, off) {
   await pdfPage(x.no + '.pdf', async (g, T, img, svg) => {

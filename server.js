@@ -125,7 +125,194 @@ function attachSeededDocs(state) {
   if (ch49 && (ch49.driverId !== 'D-0003' || ch49.plate !== 'KA-14-ZY-1111')) {
     ch49.driverId = 'D-0003'; ch49.vehicleId = 'V-0003'; ch49.plate = 'KA-14-ZY-1111'; repaired = true;
   }
+
+  // Expand to 10 Passengers, 10 Auto Drivers, 10 Traffic Police Officers & 7 Disputes/Incident Reports
+  if (populateFullDataset(state)) repaired = true;
   return repaired;
+}
+function populateFullDataset(state) {
+  let changed = false;
+  const now = Date.now(), DAY = Core.DAY, D = n => Core.dateStr(now + n * DAY);
+  state.users = state.users || [];
+  state.passengers = state.passengers || [];
+  state.drivers = state.drivers || [];
+  state.vehicles = state.vehicles || [];
+  state.cases = state.cases || [];
+  state.notes = state.notes || [];
+
+  // 10 Traffic Police Officers (SMG-TP-101 to SMG-TP-110)
+  const OFFICERS = [
+    ['SMG-TP-101', 'Insp. Vikram Rao', 'East', '5000000101'],
+    ['SMG-TP-102', 'SI Mahesh Patil', 'West', '5000000102'],
+    ['SMG-TP-103', 'ASI Kavitha Nair', 'East', '5000000103'],
+    ['SMG-TP-104', 'SI Deepak Gowda', 'West', '5000000104'],
+    ['SMG-TP-105', 'ASI Ramesh Bhat', 'East', '5000000105'],
+    ['SMG-TP-106', 'HC Sunil Kumar', 'West', '5000000106'],
+    ['SMG-TP-107', 'SI Anitha Hegde', 'East', '5000000107'],
+    ['SMG-TP-108', 'ASI Kiran Shetty', 'West', '5000000108'],
+    ['SMG-TP-109', 'HC Nagaraj M', 'East', '5000000109'],
+    ['SMG-TP-110', 'SI Priyanka R', 'West', '5000000110']
+  ];
+  OFFICERS.forEach(([id, name, station, phone]) => {
+    if (!state.users.some(u => u.id === id)) {
+      state.users.push({ id, name, role: 'officer', station, phone, active: true });
+      changed = true;
+    }
+  });
+
+  // 10 Passengers (P-0001 Ananya + P-0002..P-0010)
+  const PASS = [
+    ['P-0002', 'Karthik Rao', 'ಕಾರ್ತಿಕ್ ರಾವ್', '5550020002'],
+    ['P-0003', 'Sneha Kulkarni', 'ಸ್ನೇಹಾ ಕುಲಕರ್ಣಿ', '5550020003'],
+    ['P-0004', 'Rohan Deshmukh', 'ರೋಹನ್ ದೇಶಮುಖ್', '5550020004'],
+    ['P-0005', 'Divya Murthy', 'ದಿವ್ಯಾ ಮೂರ್ತಿ', '5550020005'],
+    ['P-0006', 'Arjun Nayak', 'ಅರ್ಜುನ್ ನಾಯಕ್', '5550020006'],
+    ['P-0007', 'Meghana Hegde', 'ಮೇಘನಾ ಹೆಗ್ಡೆ', '5550020007'],
+    ['P-0008', 'Siddharth Joshi', 'ಸಿದ್ಧಾರ್ಥ್ ಜೋಶಿ', '5550020008'],
+    ['P-0009', 'Pooja Shenoy', 'ಪೂಜಾ ಶೆಣೈ', '5550020009'],
+    ['P-0010', 'Varun Acharya', 'ವರುಣ್ ಆಚಾರ್ಯ', '5550020010']
+  ];
+  PASS.forEach(([id, name, kn, phone], i) => {
+    if (!state.passengers.some(p => p.id === id || p.phone === phone)) {
+      state.passengers.push({ id, name, kn, phone, women: i % 2 === 1, at: now - (35 - i * 2) * DAY, consentAt: now - (35 - i * 2) * DAY, terms: Core.TERMS, train: true });
+      changed = true;
+    }
+  });
+
+  // 6 Additional Drivers (total 10: 4 canonical + D-0006..D-0011)
+  const MORE_DRV = [
+    ['D-0006', 'V-0006', 'Santosh Kumar', 'ಸಂತೋಷ್ ಕುಮಾರ್', 'KA-14-ZY-1222', '5550010006', true, null, null, 'ksr', 'Bajaj RE CNG', [13.9289, 75.5682]],
+    ['D-0007', 'V-0007', 'Harish Babu', 'ಹರೀಶ್ ಬಾಬು', 'KA-14-ZY-1259', '5550010007', false, 'Mohan Gowda', '9845077881', 'pvt', 'TVS King', [13.9296, 75.5678]],
+    ['D-0008', 'V-0008', 'Firoz Khan', 'ಫಿರೋಜ್ ಖಾನ್', 'KA-14-ZY-1296', '5550010008', true, null, null, 'shi', 'Piaggio Ape City', [13.9295, 75.5755]],
+    ['D-0009', 'V-0009', 'Umesh Naik', 'ಉಮೇಶ್ ನಾಯ್ಕ್', 'KA-14-ZY-1333', '5550010009', false, 'Shankar Rao', '9845099112', 'mcg', 'Bajaj RE LPG', [13.9325, 75.5665]],
+    ['D-0010', 'V-0010', 'Girish Shetty', 'ಗಿರೀಶ್ ಶೆಟ್ಟಿ', 'KA-14-ZY-1370', '5550010010', true, null, null, 'rly', 'Mahindra Treo (electric)', [13.9437, 75.5835]],
+    ['D-0011', 'V-0011', 'Basavaraj S', 'ಬಸವರಾಜ್ ಎಸ್', 'KA-14-ZY-1407', '5550010011', false, 'Venkatesh P', '9845033445', 'gop', 'Bajaj RE CNG', [13.9362, 75.5521]]
+  ];
+  MORE_DRV.forEach(([id, vid, name, kn, plate, phone, owns, ownerName, ownerPhone, standId, model, ll], i) => {
+    const n = i + 6;
+    if (!state.vehicles.some(v => v.id === vid)) {
+      state.vehicles.push({
+        id: vid, plate, model, ownerId: owns ? id : 'D-0001', ownerName: owns ? name : ownerName, ownerPhone: owns ? phone : ownerPhone,
+        status: 'approved', at: now - (140 - i * 8) * DAY, code: Core.code('V', vid + plate),
+        docs: {
+          rc: { no: 'RC-SMPL-' + (4100 + n), exp: D(700 + n * 15), status: 'ok' },
+          fc: { no: 'FC-SMPL-' + (5100 + n), exp: D(120 + n * 12), status: 'ok' },
+          ins: { no: 'INS-SMPL-' + (6100 + n), exp: D(95 + n * 10), status: 'ok' },
+          permit: { no: 'CP-SMPL-' + (7100 + n), exp: D(360 + n * 10), status: 'ok' },
+          puc: { no: 'PUC-SMPL-' + (8100 + n), exp: D(60 + n * 7), status: 'ok' }
+        }
+      });
+      changed = true;
+    }
+    if (!state.drivers.some(d => d.id === id)) {
+      const dr = {
+        id, name, kn, phone, aadhaar4: String(1400 + n * 17), gender: 'M', photo: null, look: n * 7,
+        owns, ownerName, ownerPhone, status: 'approved', note: '', at: now - (130 - i * 7) * DAY,
+        consentAt: now - (130 - i * 7) * DAY, terms: Core.TERMS, train: true, sample: true, online: true,
+        queued: n, standId, vehicleId: vid, smg: 'SMG ' + (2000 + n),
+        uid: owns ? Core.code('U', id + '|seed') : null, tuid: owns ? null : Core.code('T', id + '|' + vid + '|seed'),
+        since: now - 3 * DAY, oldIds: [], gps: { lat: ll[0], lon: ll[1], at: now },
+        base: { driver: +(4.2 + (i % 5) * 0.16).toFixed(1), vehicle: 4.4, safety: 4.5, n: 40 + i * 14, trips: 110 + i * 28 },
+        docs: {
+          dl: { no: 'DL-SMPL-' + (2100 + n), exp: D(450 + n * 30), status: 'ok' },
+          badge: { no: 'BDG-SMPL-' + (3100 + n), exp: D(280 + n * 12), status: 'ok' },
+          pvc: { no: 'PVC-SMPL-' + (9100 + n), exp: D(140 + n * 10), status: 'ok' }
+        }
+      };
+      dr.documents = Core.buildDocuments(state, dr, now, false);
+      state.drivers.push(dr);
+      changed = true;
+    }
+  });
+
+  // 7 Realistic Disputes, Incident & Accident Reports (with real evidence photos)
+  const INC = [
+    {
+      id: 'SC-0101', days: 2, kind: 'unsafe', incidentType: 'Minor Fender Bender', status: 'closed', prio: 1,
+      driverId: 'D-0002', plate: 'KA-14-ZY-1074', passengerId: 'P-0002', location: 'Shivappa Nayaka Circle, Shivamogga',
+      text: 'Minor bumper contact with parked scooter while merging near Shivappa Nayaka Circle.',
+      evidenceUrl: '/assets/incidents/incident_1.png', officerBadge: 'SMG-TP-102', officerName: 'SI Mahesh Patil',
+      settlementOutcome: 'Settled', finding: 'settled',
+      inquiryFindings: 'Both parties inspected at scene; minor paint scuff only, zero injuries.',
+      officialExplanation: 'Mediated on-spot compromise. Driver agreed to cover minor scratch repair (₹600) and received a formal lane-discipline reminder.'
+    },
+    {
+      id: 'SC-0102', days: 5, kind: 'unsafe', incidentType: 'Night Side-Scrape', status: 'closed', prio: 1,
+      driverId: 'D-0003', plate: 'KA-14-ZY-1111', passengerId: 'P-0003', location: 'McGann Hospital Main Gate, Shivamogga',
+      text: 'Auto grazed the roadside divider curb while rushing a pickup during night hours.',
+      evidenceUrl: '/assets/incidents/incident_2.png', officerBadge: 'SMG-TP-103', officerName: 'ASI Kavitha Nair',
+      settlementOutcome: 'Challan Issued', finding: 'upheld',
+      inquiryFindings: 'Side panel scrape confirmed; driver was operating with a lapsed Fitness Certificate.',
+      officialExplanation: 'Formal RTO challan issued under lapsed documents & unsafe driving. Vehicle owner Suresh Gowda notified to renew FC immediately.'
+    },
+    {
+      id: 'SC-0103', days: 7, kind: 'other', incidentType: 'No-Parking Obstruction', status: 'closed', prio: 2,
+      driverId: 'D-0007', plate: 'KA-14-ZY-1259', passengerId: 'P-0004', location: 'City Centre Mall Frontage, Shivamogga',
+      text: 'Auto parked inside marked No-Parking ambulance/pedestrian lane blocking exit.',
+      evidenceUrl: '/assets/incidents/incident_3.png', officerBadge: 'SMG-TP-104', officerName: 'SI Deepak Gowda',
+      settlementOutcome: 'Warning Sent', finding: 'upheld',
+      inquiryFindings: 'Photographic evidence confirms obstruction of pedestrian walkway for 18 minutes.',
+      officialExplanation: 'Driver moved vehicle upon officer arrival. Strike warning logged in driver inbox with reminder of ₹1,000 RTO no-parking penalty.'
+    },
+    {
+      id: 'SC-0104', days: 4, kind: 'overcharge', incidentType: 'Overcharging Dispute', status: 'closed', prio: 2,
+      driverId: 'D-0002', plate: 'KA-14-ZY-1074', passengerId: 'P-0005', location: 'KSRTC Bus Stand, Shivamogga',
+      text: 'Passenger charged ₹95 against approved ₹60 meter fare for KSRTC to Vinoba Nagar.',
+      officerBadge: 'SMG-TP-105', officerName: 'ASI Ramesh Bhat', settlementOutcome: 'Challan Issued', finding: 'upheld',
+      inquiryFindings: 'Trip fare log verified ₹60 approved tariff; ₹35 excess collected.',
+      officialExplanation: '₹500 RTO overcharging challan issued and ₹35 refund directed to passenger.'
+    },
+    {
+      id: 'SC-0105', days: 9, kind: 'refusal', incidentType: 'Meter Refusal', status: 'closed', prio: 2,
+      driverId: 'D-0009', plate: 'KA-14-ZY-1333', passengerId: 'P-0006', location: 'Railway Station (Shivamogga Town)',
+      text: 'Driver refused short trip to Gandhi Bazaar claiming meter was unavailable.',
+      officerBadge: 'SMG-TP-106', officerName: 'HC Sunil Kumar', settlementOutcome: 'Warning Sent', finding: 'upheld',
+      inquiryFindings: 'Verified with stand marshal; refusal confirmed.',
+      officialExplanation: 'Formal written warning sent to driver inbox. Next refusal triggers ₹500 challan.'
+    },
+    {
+      id: 'SC-0106', days: 1, kind: 'unsafe', incidentType: 'Unsafe Driving Complaint', status: 'investigating', prio: 1,
+      driverId: 'D-0003', plate: 'KA-14-ZY-1111', passengerId: 'P-0007', location: 'Gopala Circle, Shivamogga',
+      text: 'Repeated harsh braking and sudden lane cuts while carrying student passengers.',
+      officerBadge: 'SMG-TP-107', officerName: 'SI Anitha Hegde', settlementOutcome: 'Under Review',
+      inquiryFindings: 'CCTVs at Gopala Circle requested; driver summoned for statement.',
+      officialExplanation: 'Under active review by East Traffic Police. Linked to prior strike history for escalation assessment.'
+    },
+    {
+      id: 'SC-0107', days: 11, kind: 'overcharge', incidentType: 'Overcharging Dispute', status: 'closed', prio: 2,
+      driverId: 'D-0008', plate: 'KA-14-ZY-1296', passengerId: 'P-0008', location: 'Private Bus Stand, Shivamogga',
+      text: 'Passenger disputed ₹20 rounding difference during late evening drop.',
+      officerBadge: 'SMG-TP-108', officerName: 'ASI Kiran Shetty', settlementOutcome: 'Settled', finding: 'settled',
+      inquiryFindings: 'Driver returned ₹20 promptly after checking approved fare receipt.',
+      officialExplanation: 'Resolved amicably with no pending dues. No further enforcement action required.'
+    }
+  ];
+  INC.forEach(x => {
+    if (!state.cases.some(c => c.id === x.id)) {
+      const at = now - x.days * DAY;
+      state.cases.push({
+        id: x.id, at, kind: x.kind, auto: x.kind, incidentType: x.incidentType, status: x.status, prio: x.prio,
+        driverId: x.driverId, plate: x.plate, passengerId: x.passengerId, standId: 'ksr', station: 'East',
+        location: x.location, assigned: x.officerBadge, officerBadge: x.officerBadge, officerName: x.officerName,
+        text: x.text, evidenceUrl: x.evidenceUrl || null, channel: 'app', repeat: 0,
+        finding: x.finding || null, settlementOutcome: x.settlementOutcome,
+        inquiryFindings: x.inquiryFindings, officialExplanation: x.officialExplanation,
+        closedAt: x.status === 'closed' ? at + 36e5 : null,
+        log: [{ at, st: 'new', by: 'system' }, { at: at + 18e5, st: 'investigating', by: x.officerBadge, note: x.inquiryFindings }]
+      });
+      changed = true;
+    }
+  });
+
+  // Trigger initial strike/warning notices once for drivers with offences if inbox is empty
+  if (!state.notes.some(n => n.escalation || n.warning)) {
+    const off = Core.offenderStats(state, now);
+    off.drivers.filter(d => d.totalOffences >= 1).forEach(d => {
+      Core.issueOffenceStrike(state, d.driverId, `${d.totalOffences} offence(s) on record (${d.riskLevel})`, now);
+    });
+    changed = true;
+  }
+  return changed;
 }
 attachSeededDocs(S);
 let timer = null, sbBusy = false, sbDirty = false;

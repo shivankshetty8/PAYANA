@@ -80,7 +80,8 @@ function vLogin() {
   const id = inp('lid', pol ? L('Badge number', 'ಬ್ಯಾಡ್ಜ್ ಸಂಖ್ಯೆ') : r === 'driver' ? L('Mobile number linked to Aadhaar', 'ಆಧಾರ್‌ಗೆ ಜೋಡಿಸಿದ ಮೊಬೈಲ್ ಸಂಖ್ಯೆ') : L('Mobile number', 'ಮೊಬೈಲ್ ಸಂಖ್ಯೆ'), { ph: pol ? 'SMG-TP-101' : '98xxxxxxxx', type: pol ? 'text' : 'tel', err: ui.lidErr || '', at: pol ? 'autocapitalize="characters"' : 'inputmode="numeric" maxlength="10"' });
   const code = o ? `<p>${pol ? L('Code sent to the mobile on your service record', 'ಸೇವಾ ದಾಖಲೆಯಲ್ಲಿರುವ ಮೊಬೈಲ್‌ಗೆ ಕೋಡ್ ಕಳುಹಿಸಲಾಗಿದೆ') : L('Code sent to', 'ಕೋಡ್ ಕಳುಹಿಸಲಾಗಿದೆ')} <b class="ltr">${esc(o.to)}</b></p>${o.demo ? `<p class="note i">${L('Demo: no SMS is sent. Your code is', 'ಡೆಮೊ: ಎಸ್‌ಎಂಎಸ್ ಹೋಗುವುದಿಲ್ಲ. ನಿಮ್ಮ ಕೋಡ್')} <b class="num">${esc(o.demo)}</b></p>` : ''}${inp('lcode', L('6-digit code', '6 ಅಂಕಿಯ ಕೋಡ್'), { cls: 'otp', at: 'inputmode="numeric" maxlength="6"' })}${btn('verify', L('Continue', 'ಮುಂದುವರಿಯಿರಿ'), 'f')}<button class="lk" data-a="otpBack">${L('Use a different number', 'ಬೇರೆ ಸಂಖ್ಯೆ ಬಳಸಿ')}</button>` : '';
   const sw = (v, a, b) => `<p class="sm ctr">${a} <button class="il" data-a="mode" data-v="${v}">${b}</button></p>`, toIn = sw('in', L('Already have an account?', 'ಈಗಾಗಲೇ ಖಾತೆ ಇದೆಯೇ?'), L('Log in', 'ಲಾಗಿನ್')), toUp = sw('up', L('New here?', 'ಹೊಸಬರೇ?'), L('Sign up', 'ನೋಂದಣಿ'));
-  const form = o ? code : m === 'in' ? `${roles}${id}${dpdpLoginBox()}${btn('otp', L('Send code', 'ಕೋಡ್ ಕಳುಹಿಸಿ'), 'f')}${pol ? '' : toUp}` : pol ? `${roles}<p class="note i">${L('Police accounts are made by the administrator. If you have a badge number, log in with it.', 'ಪೊಲೀಸ್ ಖಾತೆಗಳನ್ನು ಆಡಳಿತಾಧಿಕಾರಿ ತೆರೆಯುತ್ತಾರೆ. ಬ್ಯಾಡ್ಜ್ ಸಂಖ್ಯೆ ಇದ್ದರೆ ಅದರಿಂದ ಲಾಗಿನ್ ಮಾಡಿ.')}</p>${btn('mode', L('Log in with your badge', 'ಬ್ಯಾಡ್ಜ್ ಮೂಲಕ ಲಾಗಿನ್'), 'f', 'data-v="in"')}` : `${roles}${inp('jname', L('Your name', 'ನಿಮ್ಮ ಹೆಸರು'), { ph: L('For example, Ravi Kumar', 'ಉದಾ: ರವಿ ಕುಮಾರ್') })}${id}${consent()}${btn('otp', L('Create account', 'ಖಾತೆ ತೆರೆಯಿರಿ'), 'f')}${toIn}`;
+const rememberBox = () => `<label class="ck"><input type="checkbox" data-f="remember" ${F('remember', true) ? 'checked' : ''} data-a="remTog"><span class="sm">${L('Remember me on this device', 'ಈ ಸಾಧನದಲ್ಲಿ ನನ್ನನ್ನು ನೆನಪಿಡಿ')}</span></label>`;
+  const form = o ? code : m === 'in' ? `${roles}${id}${dpdpLoginBox()}${rememberBox()}${btn('otp', L('Send code', 'ಕೋಡ್ ಕಳುಹಿಸಿ'), 'f')}${pol ? '' : toUp}` : pol ? `${roles}<p class="note i">${L('Police accounts are made by the administrator. If you have a badge number, log in with it.', 'ಪೊಲೀಸ್ ಖಾತೆಗಳನ್ನು ಆಡಳಿತಾಧಿಕಾರಿ ತೆರೆಯುತ್ತಾರೆ. ಬ್ಯಾಡ್ಜ್ ಸಂಖ್ಯೆ ಇದ್ದರೆ ಅದರಿಂದ ಲಾಗಿನ್ ಮಾಡಿ.')}</p>${btn('mode', L('Log in with your badge', 'ಬ್ಯಾಡ್ಜ್ ಮೂಲಕ ಲಾಗಿನ್'), 'f', 'data-v="in"')}` : `${roles}${inp('jname', L('Your name', 'ನಿಮ್ಮ ಹೆಸರು'), { ph: L('For example, Ravi Kumar', 'ಉದಾ: ರವಿ ಕುಮಾರ್') })}${id}${consent()}${rememberBox()}${btn('otp', L('Create account', 'ಖಾತೆ ತೆರೆಯಿರಿ'), 'f')}${toIn}`;
   const demo = !o && m === 'in' && Store.V.settings.demo ? `<div class="st1"><span class="lbl">${L('Or try a demo account', 'ಅಥವಾ ಡೆಮೊ ಖಾತೆ ಪ್ರಯತ್ನಿಸಿ')}</span><ul class="card list0">${DEMO()[r].map(x => `<li><button class="rb" data-a="demoIn" data-v="${x[0]}"><span class="av2">${esc(x[1][0])}</span><span class="grow"><b>${L(x[1], x[2])}</b><span class="ty">${x[3]}</span></span>${ic('go', 20)}</button></li>`).join('')}</ul></div>` : '';
   const check_ = `<section class="card pad st"><div class="st0"><h2 class="h2">${L('Check the auto before you get in', 'ಹತ್ತುವ ಮೊದಲು ಆಟೋ ಪರಿಶೀಲಿಸಿ')}</h2><p class="sm mut">${L('No account needed. You see the driver, the plate and whether the papers are valid.', 'ಖಾತೆ ಬೇಡ. ಚಾಲಕ, ನಂಬರ್ ಪ್ಲೇಟ್ ಮತ್ತು ದಾಖಲೆಗಳ ಸ್ಥಿತಿ ಕಾಣುತ್ತದೆ.')}</p></div>${checkBox('KA-14-ZY-1037')}</section><ul class="card list0">${rowBtn('report', 'flag', L('Report an auto', 'ಆಟೋ ಬಗ್ಗೆ ದೂರು'))}${rowBtn('track1', 'list', L('Follow a complaint', 'ದೂರಿನ ಸ್ಥಿತಿ ನೋಡಿ'))}</ul>`;
   return `<div class="first"><header class="top"><button class="brand" data-a="go" data-v="login">${LOGO}<span>${L('Payana', 'ಪಯಣ')}</span></button><span class="grow"></span>${tools()}</header>
@@ -89,6 +90,7 @@ function vLogin() {
 }
 A.mode = el => { ui.mode = el.dataset.v; ui.otp = null; ui.lidErr = ''; ui.dpdpErr = ''; render(); scrollTo(0, 0); }; A.role = el => { ui.role = el.dataset.v; ui.f.lid = ''; ui.lidErr = ''; ui.dpdpErr = ''; render(); };
 A.dpdpTog = el => { ui.f.dpdp = el.checked; if (el.checked) ui.dpdpErr = ''; render(); };
+A.remTog = el => { ui.f.remember = el.checked; };
 A.otp = async () => {
   const val = F('lid').trim();
   if (ui.role !== 'police') {
@@ -109,7 +111,7 @@ A.otp = async () => {
 A.otpBack = () => { ui.otp = null; render(); };
 A.verify = async () => {
   try {
-    const a = await Store.verify(ui.role, F('lid').trim(), F('lcode')); ui.otp = null; keep.set('been', 1);
+    const a = await Store.verify(ui.role, F('lid').trim(), F('lcode'), F('remember', true)); ui.otp = null; keep.set('been', 1);
     if (a.role !== 'guest') return welcome(); ui.phone = a.phone; ui.js = 1; ui.cok = !!F('ok');
     if (ui.role === 'passenger' && F('ok') && F('jname').trim()) { if (await run('registerPassenger', { name: F('jname'), consent: true, train: !!F('train') })) { ui.f = {}; welcome(); } return; }
     go('join');
