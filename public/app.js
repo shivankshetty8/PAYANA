@@ -193,6 +193,8 @@ function startGpsWatch() {
     }, () => { }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 10000 });
   } catch (e) { }
 }
+/* Auto-refresh "Check the fare" every 60 seconds so Day/Night flips automatically at 22:00 and 05:00 IST */
+setInterval(() => { if ($('#farebox')) soft(); }, 60000);
 /* ---------- plays the driver in the demo, and swaps an auto that does not move ---------- */
 let ticking = false;
 setInterval(async () => {

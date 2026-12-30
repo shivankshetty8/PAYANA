@@ -171,11 +171,18 @@ function fareLines(x) {
   return `<div class="fare num"><span>${x.fixed ? L('Fixed prepaid route', 'ನಿಗದಿತ ಪ್ರೀ-ಪೇಯ್ಡ್ ಮಾರ್ಗ') : L(`First ${x.minKm} km`, `ಮೊದಲ ${x.minKm} ಕಿ.ಮೀ`)}</span><b>${inr(x.fixed ? x.day : x.min)}</b>${buf > 0 ? `<span>${L(`Pickup deadhead compensation (${x.homeKm} km × ₹${hr})`, `ಪಿಕಪ್ ದೂರ ಪರಿಹಾರ (${x.homeKm} ಕಿ.ಮೀ × ₹${hr})`)}</span><b>${inr(x.home)}</b><span class="greent">${L(`Extra free distance allowance (+${buf} km)`, `ಹೆಚ್ಚುವರಿ ಉಚಿತ ದೂರ (+${buf} ಕಿ.ಮೀ)`)}</span><b class="greent">${L(`${free} km free`, `${free} ಕಿ.ಮೀ ಉಚಿತ`)}</b>` : x.home ? `<span>${L(`Coming to you, ${x.homeKm} km`, `ನಿಮ್ಮ ಬಳಿಗೆ ಬರಲು, ${x.homeKm} ಕಿ.ಮೀ`)}</span><b>${inr(x.home)}</b>` : ''}${!x.fixed && x.extraKm ? `<span>${L(`Next ${x.extraKm} km (beyond ${free} km) at ₹${x.perKm}`, `ನಂತರದ ${x.extraKm} ಕಿ.ಮೀ (${free} ಕಿ.ಮೀ ಮೀರಿದ), ₹${x.perKm} ರಂತೆ`)}</span><b>${inr(x.day - x.min)}</b>` : !x.fixed && buf > 0 && x.km <= free ? `<span class="greent">${L(`Ride (${x.km} km) covered by ${free} km free allowance`, `ಸವಾರಿ (${x.km} ಕಿ.ಮೀ) ${free} ಕಿ.ಮೀ ಉಚಿತ ಮಿತಿಯೊಳಗಿದೆ`)}</span><b class="greent">₹0</b>` : ''}${x.night ? `<span>${L('Night rate, 1.5 times', 'ರಾತ್ರಿ ದರ, ಒಂದೂವರೆ ಪಟ್ಟು')}</span><b>${inr(x.nightExtra)}</b>` : ''}<span class="b" style="align-self:center">${L('You pay', 'ನೀವು ಪಾವತಿಸಬೇಕು')} <span class="ty">${x.km} ${L('km', 'ಕಿ.ಮೀ')}${x.durationMin ? ` · ~${x.durationMin} ${L('min', 'ನಿಮಿಷ')}` : ''}</span></span><span class="tot">${inr(x.total)}</span></div>`;
 }
 function fareBox() {
-  const a = placeOf(F('fa', 's0')), b = placeOf(F('fb', 's1')), n = F('fn', 'day'), V = Store.V, f = V.settings.fare; let out = '';
-  if (a && b && a !== b) { const at = Core.clock({ demo: { clock: n === 'night' ? '23:30' : '12:00' } }, Date.now()); out = `<div class="card pad">${fareLines(Core.fare(V, { standId: a.id, from: [a.lat, a.lon], to: [b.lat, b.lon], at }))}</div>`; }
-  return `<div class="st" id="farebox"><h2 class="h2">${L('Check the fare', 'ದರ ಪರಿಶೀಲಿಸಿ')}</h2><div class="g2 k">${inp('fa', L('From', 'ಎಲ್ಲಿಂದ'), { opts: placeOpts(L('Choose', 'ಆಯ್ಕೆ ಮಾಡಿ')).slice(1), val: 's0' })}${inp('fb', L('To', 'ಎಲ್ಲಿಗೆ'), { opts: placeOpts('').slice(1), val: 's1' })}</div>${seg('fareTime', n, [['day', L('Day', 'ಹಗಲು')], ['night', L(`Night, ${f.nightStart} to ${f.nightEnd}`, `ರಾತ್ರಿ, ${f.nightStart} ರಿಂದ ${f.nightEnd}`)]])}${out}<p class="ty">${L('Set by the traffic administrator. It never rises with demand. Distance follows the streets.', 'ಸಂಚಾರ ಆಡಳಿತಾಧಿಕಾರಿ ನಿಗದಿಪಡಿಸಿದ ದರ. ಬೇಡಿಕೆ ಹೆಚ್ಚಾದರೂ ದರ ಏರುವುದಿಲ್ಲ. ರಸ್ತೆಗಳ ದೂರದ ಲೆಕ್ಕ.')}</p></div>`;
+  const a = placeOf(F('fa', 's0')), b = placeOf(F('fb', 's1')), V = Store.V;
+  const nowDate = new Date(), nightNow = Core.isNightRate(nowDate), istHm = Core.hm(nowDate.getTime());
+  const ratePill = nightNow
+    ? `<span class="chip i" style="align-self:flex-start">${ic('moon', 15)} ${L('Night rate (1.5×) · Auto-applied (22:00–05:00 IST)', 'ರಾತ್ರಿ ದರ (1.5×) · ಸ್ವಯಂ ಅನ್ವಯ (22:00–05:00 IST)')}</span>`
+    : `<span class="chip o" style="align-self:flex-start">${L(`Day rate · Auto-applied (${istHm} IST)`, `ಹಗಲು ದರ · ಸ್ವಯಂ ಅನ್ವಯ (${istHm} IST)`)}</span>`;
+  let out = '';
+  if (a && b && a !== b) {
+    const at = Core.clock({ demo: { clock: nightNow ? '23:30' : '12:00' } }, nowDate.getTime());
+    out = `<div class="card pad">${fareLines(Core.fare(V, { standId: a.id, from: [a.lat, a.lon], to: [b.lat, b.lon], at }))}</div>`;
+  }
+  return `<div class="st" id="farebox"><h2 class="h2">${L('Check the fare', 'ದರ ಪರಿಶೀಲಿಸಿ')}</h2><div class="g2 k">${inp('fa', L('From', 'ಎಲ್ಲಿಂದ'), { opts: placeOpts(L('Choose', 'ಆಯ್ಕೆ ಮಾಡಿ')).slice(1), val: 's0' })}${inp('fb', L('To', 'ಎಲ್ಲಿಗೆ'), { opts: placeOpts('').slice(1), val: 's1' })}</div>${ratePill}${out}<p class="ty">${L('Set by the traffic administrator. Rate flips automatically between day (05:00–21:59 IST) and night (22:00–05:00 IST). No surge pricing.', 'ಸಂಚಾರ ಆಡಳಿತಾಧಿಕಾರಿ ನಿಗದಿಪಡಿಸಿದ ದರ. ಹಗಲು ಮತ್ತು ರಾತ್ರಿ ದರ IST ಸಮಯದಂತೆ ಸ್ವಯಂ ಬದಲಾಗುತ್ತದೆ.')}</p></div>`;
 }
-A.fareTime = el => { ui.f.fn = el.dataset.v; render(); };
 A.track = async () => { try { ui.trk = await Store.track(F('trk')) || {}; } catch (e) { ui.trk = {}; } render(); };
 
 /* ---------- result of a check ---------- */

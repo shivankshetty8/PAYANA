@@ -47,6 +47,14 @@ const dateStr = t => new Date(t + IST).toISOString().slice(0, 10);
 const fromDate = s => Date.parse(s + 'T00:00:00Z') - IST;
 const endOf = s => fromDate(s) + DAY - 1;
 function isNight(state, t) { const f = state.settings.fare, x = hm(t); return f.nightStart > f.nightEnd ? x >= f.nightStart || x < f.nightEnd : x >= f.nightStart && x < f.nightEnd; }
+/* Shared helper: auto-detect day vs. night rate strictly from IST (Asia/Kolkata) 24-hour clock */
+function isNightRate(date) {
+  const d = date instanceof Date ? date : new Date(date != null ? date : Date.now());
+  const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', hour12: false }).formatToParts(d);
+  const hPart = parts.find(p => p.type === 'hour');
+  const hour = hPart ? parseInt(hPart.value, 10) % 24 : new Date(d.getTime() + IST).getUTCHours();
+  return hour >= 22 || hour < 5;
+}
 
 /* ---------- distance along Shivamogga's streets ---------- */
 function crow(a, b) { const R = 6371, p = Math.PI / 180, x = (b[1] - a[1]) * p * Math.cos((a[0] + b[0]) / 2 * p), y = (b[0] - a[0]) * p; return Math.sqrt(x * x + y * y) * R; }
@@ -791,6 +799,6 @@ function upgrade(s) {
   GEO.stands.forEach(st => { if (!existing.has(st.id)) s.stands.push(Object.assign({ open: true }, st)); else { const cur = s.stands.find(x => x.id === st.id); if (cur.virtual == null) cur.virtual = !!st.virtual; } });
   return s;
 }
-const CORE = { upgrade, markAt, stale, GEO, DAY, sha256, code, clock, hm, dateStr, isNight, route, crow, nearestStandInfo, calcConvenienceFee, fare, DOCS, docState, daysLeft, docList, docsOk, buildDocuments, permitState, activePermit, permitCheck, challanAge, challanSummary, complianceFlags, refundSummary, fleetTelemetry, hasActiveRental, BADGES, MILESTONE_PRESETS, badgeSummary, topUidDrivers, stats, card, lookup, KINDS, OFFENCES, RTO_VIOLATIONS, rtoFine, sortText, suggest, learned, forecast, retain, TERMS, auditCheck, apply, view, track, login, demand, idCode, whyNot, by, actions: Object.keys(ACT), PLATE };
+const CORE = { upgrade, markAt, stale, GEO, DAY, sha256, code, clock, hm, dateStr, isNight, isNightRate, route, crow, nearestStandInfo, calcConvenienceFee, fare, DOCS, docState, daysLeft, docList, docsOk, buildDocuments, permitState, activePermit, permitCheck, challanAge, challanSummary, complianceFlags, refundSummary, fleetTelemetry, hasActiveRental, BADGES, MILESTONE_PRESETS, badgeSummary, topUidDrivers, stats, card, lookup, KINDS, OFFENCES, RTO_VIOLATIONS, rtoFine, sortText, suggest, learned, forecast, retain, TERMS, auditCheck, apply, view, track, login, demand, idCode, whyNot, by, actions: Object.keys(ACT), PLATE };
 if (typeof module !== 'undefined') module.exports = CORE; else root.Core = CORE;
 })(typeof window !== 'undefined' ? window : globalThis);

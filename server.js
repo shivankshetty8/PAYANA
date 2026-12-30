@@ -514,7 +514,17 @@ async function api(req, res, url) {
         }
       }
     }
-    const next = structuredClone(S), out = Core.apply(next, a, b.type, payload, { now: Date.now() }); S = next;
+    const next = structuredClone(S), srvNow = Date.now(), out = Core.apply(next, a, b.type, payload, { now: srvNow });
+    if (b.type === 'book' || b.type === 'counterBook') {
+      const trk = next.trips && next.trips.find(x => x.id === out.id);
+      if (trk && trk.fare && !(next.demo && next.demo.clock)) {
+        const srvNight = Core.isNightRate(new Date(srvNow));
+        if (trk.fare.night !== srvNight) {
+          trk.fare = Core.fare(next, { standId: trk.standId, from: trk.from, to: trk.to, convenienceFromStand: true, atStand: trk.fromName === trk.standId, kmOverride: trk.fare.km, pathOverride: trk.path, durationMin: trk.fare.durationMin, at: srvNow });
+        }
+      }
+    }
+    S = next;
     if (['complain', 'book', 'counterBook', 'addChallans', 'sendChallanNotice', 'suspendByChallan', 'setChallan', 'decideDoc', 'decideReg', 'decidePermit', 'submitDoc', 'updateProfile'].includes(b.type) || String(b.type).startsWith('register')) write();
     else save();
     if (String(b.type).startsWith('register')) { out.actor = { role: out.role, id: out.id }; out.token = session(out.actor); write(); }
