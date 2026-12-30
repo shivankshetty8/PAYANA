@@ -559,9 +559,36 @@ async function routeCalc(b) {
 }
 const SHIVAMOGGA_BOUNDS = { minLon: 75.45, minLat: 13.82, maxLon: 75.70, maxLat: 14.05 };
 const inShivamogga = (lat, lon) => isFinite(lat) && isFinite(lon) && lat >= SHIVAMOGGA_BOUNDS.minLat && lat <= SHIVAMOGGA_BOUNDS.maxLat && lon >= SHIVAMOGGA_BOUNDS.minLon && lon <= SHIVAMOGGA_BOUNDS.maxLon;
+const SHIVAMOGGA_LOCAL_POIS = [
+  { name: 'Cafe Cappuccino', address: 'Revenue Building, 100 Feet Road, Rajendra Nagar, Shivamogga', lat: 13.9389, lon: 75.5656, aliases: ['cappuccino', 'cafe', '100 feet', '100ft', 'rajendra nagar'] },
+  { name: 'PESITM (PES Institute of Technology & Management)', address: 'NH 206, Sagar Road, Shivamogga', lat: 13.9634, lon: 75.5067, aliases: ['pesitm', 'pes', 'pes college', 'sagar road'] },
+  { name: 'JNNCE (Jawaharlal Nehru National College of Engineering)', address: 'Navule, Savalanga Road, Shivamogga', lat: 13.9665, lon: 75.5795, aliases: ['jnnce', 'navule', 'savalanga', 'engineering college'] },
+  { name: 'Bearys City Centre Mall', address: 'B.H. Road, Vidya Nagar, Shivamogga', lat: 13.9245, lon: 75.5786, aliases: ['bearys', 'city centre', 'city center', 'mall', 'vidya nagar'] },
+  { name: 'McGann Teaching District Hospital', address: 'Sagar Road, Shivamogga', lat: 13.9324, lon: 75.5663, aliases: ['mcgann', 'meggan', 'district hospital', 'govt hospital', 'hospital'] },
+  { name: 'Nanjappa Multi-Speciality Hospital', address: 'Kuvempu Road, Shivamogga', lat: 13.9337, lon: 75.5599, aliases: ['nanjappa', 'kuvempu road', 'hospital'] },
+  { name: 'Sahyadri Arts & Science College', address: 'Vidya Nagar, B.H. Road, Shivamogga', lat: 13.9255, lon: 75.5818, aliases: ['sahyadri', 'sahyadri college', 'arts college', 'science college'] },
+  { name: 'Shivamogga Town Railway Station', address: 'Station Road, Shivamogga', lat: 13.9347, lon: 75.5736, aliases: ['railway', 'railway station', 'train station', 'smg station', 'station road'] },
+  { name: 'KSRTC Bus Stand (Shivamogga)', address: 'B.H. Road, Shivamogga', lat: 13.9286, lon: 75.5683, aliases: ['ksrtc', 'bus stand', 'govt bus stand', 'main bus stand'] },
+  { name: 'Private Bus Stand', address: 'Ameer Ahmed Circle, Shivamogga', lat: 13.9293, lon: 75.5670, aliases: ['private bus', 'private bus stand', 'ameer ahmed'] },
+  { name: 'Gandhi Bazaar', address: 'Gandhi Bazaar Main Road, Shivamogga', lat: 13.9249, lon: 75.5698, aliases: ['gandhi bazaar', 'gandhi bazar', 'bazaar'] },
+  { name: 'Gopi Circle (Mahaveer Circle)', address: 'B.H. Road, Shivamogga', lat: 13.9315, lon: 75.5689, aliases: ['gopi circle', 'mahaveer circle', 'bh road'] },
+  { name: 'Vinoba Nagar 60 Feet Road', address: 'Vinoba Nagar, Shivamogga', lat: 13.9442, lon: 75.5558, aliases: ['vinoba', 'vinoba nagar', '60 feet', '60ft'] },
+  { name: 'Gopala Gowda Extension', address: 'Gopala, Shivamogga', lat: 13.9328, lon: 75.5442, aliases: ['gopala', 'gopala gowda', 'gopala extension'] },
+  { name: 'Shivamogga Airport (Kuvempu Airport)', address: 'Sogane, Shivamogga', lat: 13.9046, lon: 75.6545, aliases: ['airport', 'kuvempu airport', 'sogane', 'flight'] },
+  { name: 'Shivappa Nayaka Palace Museum', address: 'Kote Road, Shivamogga', lat: 13.9219, lon: 75.5724, aliases: ['palace', 'shivappa nayaka', 'museum', 'kote road'] }
+];
+function matchLocalPois(q) {
+  const lq = String(q || '').toLowerCase().trim();
+  if (!lq) return [];
+  return SHIVAMOGGA_LOCAL_POIS
+    .filter(p => p.name.toLowerCase().includes(lq) || p.address.toLowerCase().includes(lq) || (p.aliases || []).some(a => a.includes(lq) || lq.includes(a)))
+    .map(p => ({ label: p.name, address: p.address, en: `${p.name} — ${p.address}`, kn: `${p.name} — ${p.address}`, lat: p.lat, lon: p.lon, source: 'local_poi' }));
+}
 async function geocodePlace(b) {
   const q = String((b && (b.query || b.q)) || '').trim(); if (!q) return { results: [], source: 'local' };
   const OUTSIDE_HINT = 'Payana currently operates only within Shivamogga.';
+  const localHits = matchLocalPois(q);
+  let apiHits = [], source = localHits.length ? 'local_poi' : 'local';
   if (GEOAPIFY_KEY && typeof fetch === 'function') {
     try {
       const url = `https://api.geoapify.com/v1/geocode/autocomplete?text=${encodeURIComponent(q)}&filter=rect:75.45,13.82,75.70,14.05&bias=proximity:75.5681,13.9299&format=json&limit=6&apiKey=${encodeURIComponent(GEOAPIFY_KEY)}`;
@@ -569,32 +596,53 @@ async function geocodePlace(b) {
       if (r.ok) {
         const j = await r.json();
         const rows = Array.isArray(j.results) ? j.results : [];
-        const filtered = rows
+        apiHits = rows
           .filter(p => inShivamogga(+p.lat, +p.lon))
-          .map(p => { const label = p.formatted || p.name || q; return { en: label, kn: label, lat: +p.lat, lon: +p.lon, city: p.city || 'Shivamogga', suburb: p.suburb || '' }; });
-        if (filtered.length) return { results: filtered, source: 'geoapify' };
-        return { results: [], hint: OUTSIDE_HINT, source: 'geoapify' };
+          .map(p => {
+            const addr = p.formatted || p.name || q;
+            const lbl = p.name || (addr.split(',')[0] || addr).trim();
+            return { label: lbl, address: addr, en: addr, kn: addr, lat: +p.lat, lon: +p.lon, city: p.city || 'Shivamogga', suburb: p.suburb || '', source: 'geoapify' };
+          });
+        source = localHits.length && apiHits.length ? 'merged' : apiHits.length ? 'geoapify' : (localHits.length ? 'local_poi' : 'geoapify');
       }
     } catch (e) { console.error('Geoapify geocode failed, falling back:', e.message); }
   }
-  if (MAPS_KEY && typeof fetch === 'function') {
+  if (!apiHits.length && !localHits.length && MAPS_KEY && typeof fetch === 'function') {
     try {
       const url = `https://maps.googleapis.com/maps/api/geocode/json?address=${encodeURIComponent(q + ', Shivamogga, Karnataka')}&key=${encodeURIComponent(MAPS_KEY)}`;
       const r = await fetch(url);
       if (r.ok) {
         const j = await r.json();
-        const filtered = (Array.isArray(j.results) ? j.results : [])
+        apiHits = (Array.isArray(j.results) ? j.results : [])
           .filter(x => x.geometry && x.geometry.location && inShivamogga(x.geometry.location.lat, x.geometry.location.lng))
           .slice(0, 5)
-          .map(x => ({ en: x.formatted_address, kn: x.formatted_address, lat: x.geometry.location.lat, lon: x.geometry.location.lng }));
-        if (filtered.length) return { results: filtered, source: 'maps_api' };
+          .map(x => {
+            const addr = x.formatted_address;
+            const lbl = (addr.split(',')[0] || addr).trim();
+            return { label: lbl, address: addr, en: addr, kn: addr, lat: x.geometry.location.lat, lon: x.geometry.location.lng, source: 'maps_api' };
+          });
+        if (apiHits.length) source = 'maps_api';
       }
     } catch (e) { console.error('Maps geocode failed, falling back to local places:', e.message); }
   }
-  const lq = q.toLowerCase();
-  const pool = [...Core.GEO.stands, ...Core.GEO.places];
-  const matches = pool.filter(x => inShivamogga(x.lat, x.lon) && ((x.en || '').toLowerCase().includes(lq) || (x.kn || '').toLowerCase().includes(lq))).slice(0, 6);
-  return { results: matches.map(x => ({ id: x.id || null, en: x.en, kn: x.kn, lat: x.lat, lon: x.lon, virtual: !!x.virtual })), hint: matches.length ? undefined : OUTSIDE_HINT, source: 'local' };
+  if (!apiHits.length && !localHits.length) {
+    const lq = q.toLowerCase();
+    const pool = [...Core.GEO.stands, ...Core.GEO.places];
+    const matches = pool.filter(x => inShivamogga(x.lat, x.lon) && ((x.en || '').toLowerCase().includes(lq) || (x.kn || '').toLowerCase().includes(lq))).slice(0, 6);
+    apiHits = matches.map(x => ({ id: x.id || null, label: x.en, address: 'Shivamogga', en: x.en, kn: x.kn, lat: x.lat, lon: x.lon, virtual: !!x.virtual, source: 'local' }));
+  }
+  const merged = [];
+  for (const item of [...localHits, ...apiHits]) {
+    const norm = String(item.label || item.en || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const dup = merged.some(m => {
+      const mNorm = String(m.label || m.en || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+      const close = Math.abs(m.lat - item.lat) < 0.001 && Math.abs(m.lon - item.lon) < 0.001;
+      return (norm && mNorm && norm === mNorm) || close;
+    });
+    if (!dup) merged.push(item);
+    if (merged.length >= 6) break;
+  }
+  return { results: merged, hint: merged.length ? undefined : OUTSIDE_HINT, source };
 }
 
 async function reverseGeocode(lat, lon) {
