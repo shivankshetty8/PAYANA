@@ -557,7 +557,7 @@ async function routeCalc(b) {
   const r = Core.route(from, to), km = Math.round(r.km * 10) / 10;
   return { km, durationMin: Math.max(2, Math.round(km / 22 * 60)), path: r.path, source: 'local' };
 }
-const SHIVAMOGGA_BOUNDS = { minLon: 75.45, minLat: 13.82, maxLon: 75.70, maxLat: 14.05 };
+const SHIVAMOGGA_BOUNDS = { minLon: 74.65, minLat: 13.45, maxLon: 75.95, maxLat: 14.65 };
 const inShivamogga = (lat, lon) => isFinite(lat) && isFinite(lon) && lat >= SHIVAMOGGA_BOUNDS.minLat && lat <= SHIVAMOGGA_BOUNDS.maxLat && lon >= SHIVAMOGGA_BOUNDS.minLon && lon <= SHIVAMOGGA_BOUNDS.maxLon;
 const SHIVAMOGGA_LOCAL_POIS = [
   { name: 'Cafe Cappuccino', address: 'Revenue Building, 100 Feet Road, Rajendra Nagar, Shivamogga', lat: 13.9389, lon: 75.5656, aliases: ['cappuccino', 'cafe', '100 feet', '100ft', 'rajendra nagar'] },
@@ -586,12 +586,12 @@ function matchLocalPois(q) {
 }
 async function geocodePlace(b) {
   const q = String((b && (b.query || b.q)) || '').trim(); if (!q) return { results: [], source: 'local' };
-  const OUTSIDE_HINT = 'Payana currently operates only within Shivamogga.';
+  const OUTSIDE_HINT = "Place not found on map — try searching a nearby town/road or use 'Pick on map'.";
   const localHits = matchLocalPois(q);
   let apiHits = [], source = localHits.length ? 'local_poi' : 'local';
   if (GEOAPIFY_KEY && typeof fetch === 'function') {
     try {
-      const url = `https://api.geoapify.com/v1/geocode/autocomplete?text=${encodeURIComponent(q)}&filter=rect:75.45,13.82,75.70,14.05&bias=proximity:75.5681,13.9299&format=json&limit=6&apiKey=${encodeURIComponent(GEOAPIFY_KEY)}`;
+      const url = `https://api.geoapify.com/v1/geocode/autocomplete?text=${encodeURIComponent(q)}&filter=rect:74.65,13.45,75.95,14.65&bias=proximity:75.5681,13.9299&format=json&limit=6&apiKey=${encodeURIComponent(GEOAPIFY_KEY)}`;
       const r = await fetch(url);
       if (r.ok) {
         const j = await r.json();
