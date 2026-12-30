@@ -110,8 +110,44 @@ function limit(key, max, ms) {
   if (hits.size > 5000) { for (const [k, a] of hits) { const f = a.filter(t => n - t < 6e4); f.length ? hits.set(k, f) : hits.delete(k); } }
   const a = (hits.get(key) || []).filter(t => n - t < ms); a.push(n); hits.set(key, a); if (a.length > max) throw { key: 'slow', code: 429 };
 }
-function session(actor) { const t = crypto.randomBytes(24).toString('base64url'); sessions.set(h(t), { actor, till: Date.now() + (actor.role === 'officer' || actor.role === 'admin' ? 10 : 24 * 7) * 36e5 }); return t; }
-function who(req) { const m = /^Bearer (.+)$/.exec(req.headers.authorization || ''), s = m && sessions.get(h(m[1])); if (m && (!s || s.till < Date.now())) throw { key: 'net', code: 401 }; return s ? s.actor : { role: 'public' }; }
+/* HMAC-signed stateless tokens survive server restarts & Render cold-starts */
+function signToken(payload) {
+  const b64 = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
+  const sig = crypto.createHmac('sha256', KEY).update(b64).digest('base64url');
+  return b64 + '.' + sig;
+}
+function verifyToken(token) {
+  if (!token || typeof token !== 'string') return null;
+  const parts = token.split('.');
+  if (parts.length !== 2) return null;
+  const [b64, sig] = parts;
+  const exp = crypto.createHmac('sha256', KEY).update(b64).digest('base64url');
+  if (sig.length !== exp.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(exp))) return null;
+  try {
+    const p = JSON.parse(Buffer.from(b64, 'base64url').toString('utf8'));
+    if (!p || !p.actor || !p.till || p.till < Date.now()) return null;
+    if (p.actor.role === 'officer' || p.actor.role === 'admin') {
+      const u = (S.users || []).find(x => x.id === p.actor.id);
+      if (!u || !u.active) return null;
+    }
+    return p;
+  } catch (e) { return null; }
+}
+function session(actor) {
+  const ttl = (actor.role === 'officer' || actor.role === 'admin' ? 24 * 7 : 24 * 30) * 36e5;
+  const t = signToken({ actor, till: Date.now() + ttl });
+  sessions.set(h(t), { actor, till: Date.now() + ttl });
+  return t;
+}
+function who(req) {
+  const m = /^Bearer (.+)$/.exec(req.headers.authorization || '');
+  if (!m) return { role: 'public' };
+  const s = sessions.get(h(m[1]));
+  if (s && s.till >= Date.now()) return s.actor;
+  const verified = verifyToken(m[1]);
+  if (verified) return verified.actor;
+  throw { key: 'net', code: 401 };
+}
 /* SMS provider hook: set SMS_PROVIDER_URL & SMS_API_KEY in .env for live SMS; otherwise demo shows OTP on screen. */
 async function sendSms(phone, text) {
   if (SMS_URL && SMS_KEY && typeof fetch === 'function') {
@@ -405,7 +441,9 @@ async function api(req, res, url) {
         }
       }
     }
-    const next = structuredClone(S), out = Core.apply(next, a, b.type, payload, { now: Date.now() }); S = next; save();
+    const next = structuredClone(S), out = Core.apply(next, a, b.type, payload, { now: Date.now() }); S = next;
+    if (['complain', 'book', 'counterBook', 'addChallans', 'sendChallanNotice', 'suspendByChallan', 'setChallan', 'decideDoc', 'decideReg', 'decidePermit', 'submitDoc', 'updateProfile'].includes(b.type) || String(b.type).startsWith('register')) write();
+    else save();
     if (String(b.type).startsWith('register')) { out.actor = { role: out.role, id: out.id }; out.token = session(out.actor); write(); }
     if (b.type === 'eraseMe') { for (const [k, s] of sessions) if (s.actor.id === a.id) sessions.delete(k); setTimeout(() => { write(); }, 0); }
     if (b.type === 'saveUser') for (const [k, s] of sessions) { const u = S.users.find(x => x.id === s.actor.id); if (u && !u.active) sessions.delete(k); }

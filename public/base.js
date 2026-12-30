@@ -4,7 +4,7 @@ const PUBLIC_URL = 'https://claude.ai/artifact/TFd2ouPNyGfSapQRmN1tCc'; /* set t
 const $ = (s, r) => (r || document).querySelector(s), $$ = (s, r) => [...(r || document).querySelectorAll(s)];
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const mem = {}, keep = { get(k, d) { try { const v = localStorage.getItem('sari.' + k); return v == null ? (k in mem ? mem[k] : d) : JSON.parse(v); } catch (e) { return k in mem ? mem[k] : d; } }, set(k, v) { mem[k] = v; try { localStorage.setItem('sari.' + k, JSON.stringify(v)); } catch (e) { } } };
-const tabKeep = { get(k) { try { return JSON.parse(sessionStorage.getItem('sari.' + k)); } catch (e) { return mem['t.' + k] || null; } }, set(k, v) { mem['t.' + k] = v; try { sessionStorage.setItem('sari.' + k, JSON.stringify(v)); } catch (e) { } } };
+const tabKeep = { get(k) { try { return JSON.parse(localStorage.getItem('sari.' + k)); } catch (e) { return mem['t.' + k] || null; } }, set(k, v) { mem['t.' + k] = v; try { if (v == null) localStorage.removeItem('sari.' + k); else localStorage.setItem('sari.' + k, JSON.stringify(v)); } catch (e) { } } };
 
 /* ---------- language: English and Kannada are written side by side in the code; Hindi and Urdu come from lang.js, looked up by the English line ---------- */
 const LANGS = [['en', 'English', 'en-IN'], ['kn', 'ಕನ್ನಡ', 'kn-IN'], ['hi', 'हिन्दी', 'hi-IN'], ['ur', 'اردو', 'ur-IN']], TRX = typeof TR === 'undefined' ? {} : TR;

@@ -73,7 +73,7 @@ const consent = () => `<label class="ck"><input type="checkbox" data-f="ok" ${F(
 const dpdpLoginBox = () => `<div class="st0"><label class="ck"><input type="checkbox" data-f="dpdp" ${F('dpdp') ? 'checked' : ''} data-a="dpdpTog"><span class="sm">${L('I confirm and consent under the', 'ನಾನು ಇವನ್ನು ದೃಢೀಕರಿಸಿ ಒಪ್ಪುತ್ತೇನೆ:')} ${link('data', L('DPDP Act, 2023 & Privacy Notice', 'DPDP ಕಾಯ್ದೆ, 2023 ಮತ್ತು ಗೌಪ್ಯತಾ ಸೂಚನೆ'))}</span></label>${ui.dpdpErr ? `<span class="ferr" role="alert">${esc(ui.dpdpErr)}</span>` : ''}</div>`;
 function vLogin() {
   const m = ui.mode || (keep.get('been') ? 'in' : 'up'), r = ui.role || 'passenger', o = ui.otp, pol = r === 'police'; ui.role = r; ui.mode = m;
-  const slogan = L('Every auto checked. Every fare fixed.', 'ಪ್ರತಿ ಆಟೋ ಪರಿಶೀಲಿತ. ಪ್ರತಿ ದರ ನಿಗದಿತ.');
+  const slogan = L('Payana — Namma Shivamogga, Namma Auto.', 'ಪಯಣ — ನಮ್ಮ ಶಿವಮೊಗ್ಗ, ನಮ್ಮ ಆಟೋ.');
   SAY = o ? L('Enter the six digit code sent to your phone.', 'ನಿಮ್ಮ ಫೋನ್‌ಗೆ ಬಂದ ಆರು ಅಂಕಿಯ ಕೋಡ್ ನಮೂದಿಸಿ.') : L('Welcome to Payana.', 'ಪಯಣಕ್ಕೆ ಸ್ವಾಗತ.') + ' ' + slogan + ' ' + L('Choose passenger, auto driver or traffic police. Then sign up or log in.', 'ಪ್ರಯಾಣಿಕರು, ಆಟೋ ಚಾಲಕರು ಅಥವಾ ಸಂಚಾರ ಪೊಲೀಸ್ ಆಯ್ಕೆ ಮಾಡಿ. ನಂತರ ನೋಂದಣಿ ಅಥವಾ ಲಾಗಿನ್ ಮಾಡಿ.');
   const pt = (i, t) => `<li><span>${ic(i, 24)}</span><span>${t}</span></li>`;
   const roles = `<div class="st1"><span class="lbl">${L('I am a', 'ನಾನು')}</span><div class="roles">${ROLES().map(x => `<button class="role ${x[0] === r ? 'on' : ''}" data-a="role" data-v="${x[0]}" aria-pressed="${x[0] === r}"><span>${ic(x[1], 24)}</span><b>${x[2]}</b></button>`).join('')}</div><p class="sm mut">${{ passenger: L('Find an auto near you, see the fare first and ride safely.', 'ಹತ್ತಿರದ ಆಟೋ ಹುಡುಕಿ, ಮೊದಲೇ ದರ ನೋಡಿ, ಸುರಕ್ಷಿತವಾಗಿ ಪ್ರಯಾಣಿಸಿ.'), driver: L('Get your ID, take rides and apply for a night permit.', 'ನಿಮ್ಮ ಐಡಿ ಪಡೆಯಿರಿ, ಸವಾರಿ ಮಾಡಿ, ರಾತ್ರಿ ಪರವಾನಗಿಗೆ ಅರ್ಜಿ ಹಾಕಿ.'), police: L('Check autos, decide night permits and settle complaints.', 'ಆಟೋ ಪರಿಶೀಲಿಸಿ, ರಾತ್ರಿ ಪರವಾನಗಿ ನಿರ್ಧರಿಸಿ, ದೂರು ಇತ್ಯರ್ಥಪಡಿಸಿ.') }[r]}</p></div>`;
@@ -199,15 +199,76 @@ A.check = () => F('chk').trim() ? check(F('chk')) : toast(errText({ key: 'needNo
 const FILE = {};
 /* ---------- report without an account ---------- */
 A.report = () => { ui.sheet = 'report'; render(); };
-function shReport() {
-  return shell(L('Report an auto', 'ಆಟೋ ಬಗ್ಗೆ ದೂರು'), `${inp('rplate', L('Number plate, if you saw it', 'ನಂಬರ್ ಪ್ಲೇಟ್ (ನೋಡಿದ್ದರೆ)'), { ph: 'KA-14-ZY-1234' })}${inp('rtext', L('What happened?', 'ಏನಾಯಿತು?'), { area: 1, ph: L('For example: driver asked ₹30 extra at the bus stand', 'ಉದಾ: ಬಸ್ ನಿಲ್ದಾಣದಲ್ಲಿ ₹30 ಹೆಚ್ಚು ಕೇಳಿದರು') })}<div class="row wr">${micBtn('rtext')}${fileBtn('rphoto', ui.f.rphoto ? L('Photo added', 'ಫೋಟೋ ಸೇರಿಸಲಾಗಿದೆ') : L('Add a photo', 'ಫೋಟೋ ಸೇರಿಸಿ'))}</div>${F('rtext').length > 5 ? `<p class="note i">${L('This will be sorted as', 'ಇದನ್ನು ಹೀಗೆ ವಿಂಗಡಿಸಲಾಗುತ್ತದೆ')}: <b>${tr('kind', Core.sortText(F('rtext')))}</b>. ${L('An officer confirms it.', 'ಅಧಿಕಾರಿ ದೃಢಪಡಿಸುತ್ತಾರೆ.')}</p>` : ''}${btn('sendReport', L('Send to the traffic police desk', 'ಸಂಚಾರ ಪೊಲೀಸ್ ವಿಭಾಗಕ್ಕೆ ಕಳುಹಿಸಿ'), 'f')}<a class="btn wa f" href="${waLink(L('Auto complaint', 'ಆಟೋ ದೂರು') + '\n' + F('rplate') + '\n' + F('rtext'))}" target="_blank" rel="noopener">${ic('wa', 20)} ${L('Send on WhatsApp instead', 'ವಾಟ್ಸ್‌ಆ್ಯಪ್‌ನಲ್ಲಿ ಕಳುಹಿಸಿ')}</a>`);
+const SHIVAMOGGA_POLICE_WHATSAPP = '919480803300';
+const waLink = t => 'https://wa.me/' + (Store.V.settings.wa || SHIVAMOGGA_POLICE_WHATSAPP).replace(/\D/g, '') + '?text=' + encodeURIComponent(t);
+function buildComplaintWaText(opts) {
+  opts = opts || {};
+  const t = opts.trip, me = Store.V.me;
+  const lines = ['Payana — Shivamogga Auto Complaint'];
+  const plate = (t && t.expect && t.expect.plate) || opts.plate || '';
+  const drvName = (t && t.expect && t.expect.name) || '';
+  if (plate) lines.push('Vehicle Number: ' + plate);
+  if (drvName) lines.push('Driver Name: ' + drvName);
+  if (opts.kind) lines.push('Category: ' + tr('kind', opts.kind));
+  lines.push('Description: ' + (opts.text || '(Please describe the issue)'));
+  if (me && me.name) lines.push('Passenger: ' + me.name + (me.phone ? ' (' + me.phone + ')' : ''));
+  lines.push('Date/Time: ' + when(Store.now()));
+  if (t) lines.push('Trip: ' + t.id + ' · ' + fromName(t) + ' → ' + toName(t));
+  return lines.join('\n');
 }
-const waLink = t => 'https://wa.me/' + (Store.V.settings.wa || '') + '?text=' + encodeURIComponent(t);
+function shReport() {
+  const waMsg = buildComplaintWaText({ plate: F('rplate'), text: F('rtext'), kind: F('rtext').length > 5 ? Core.sortText(F('rtext')) : 'other' });
+  return shell(L('Report an auto', 'ಆಟೋ ಬಗ್ಗೆ ದೂರು'), `${inp('rplate', L('Number plate, if you saw it', 'ನಂಬರ್ ಪ್ಲೇಟ್ (ನೋಡಿದ್ದರೆ)'), { ph: 'KA-14-ZY-1234' })}${inp('rtext', L('What happened?', 'ಏನಾಯಿತು?'), { area: 1, ph: L('For example: driver asked ₹30 extra at the bus stand', 'ಉದಾ: ಬಸ್ ನಿಲ್ದಾಣದಲ್ಲಿ ₹30 ಹೆಚ್ಚು ಕೇಳಿದರು') })}<div class="row wr">${micBtn('rtext')}${fileBtn('rphoto', ui.f.rphoto ? L('Photo added', 'ಫೋಟೋ ಸೇರಿಸಲಾಗಿದೆ') : L('Add a photo', 'ಫೋಟೋ ಸೇರಿಸಿ'))}</div>${ui.micErr ? `<p class="ferr" id="micMsg">${esc(ui.micErr)}</p>` : ''}${F('rtext').length > 5 ? `<p class="note i">${L('This will be sorted as', 'ಇದನ್ನು ಹೀಗೆ ವಿಂಗಡಿಸಲಾಗುತ್ತದೆ')}: <b>${tr('kind', Core.sortText(F('rtext')))}</b>. ${L('An officer confirms it.', 'ಅಧಿಕಾರಿ ದೃಢಪಡಿಸುತ್ತಾರೆ.')}</p>` : ''}${btn('sendReport', L('Send to the traffic police desk', 'ಸಂಚಾರ ಪೊಲೀಸ್ ವಿಭಾಗಕ್ಕೆ ಕಳುಹಿಸಿ'), 'f')}<a class="btn wa f" href="${waLink(waMsg)}" target="_blank" rel="noopener noreferrer">${ic('wa', 20)} ${L('Send on WhatsApp', 'ವಾಟ್ಸ್‌ಆ್ಯಪ್‌ನಲ್ಲಿ ಕಳುಹಿಸಿ')}</a>`);
+}
 A.sendReport = async () => { const o = await run('complain', { plate: F('rplate'), text: F('rtext'), photo: ui.f.rphoto }); if (o) { ui.sheet = null; ['rplate', 'rtext', 'rphoto'].forEach(k => delete ui.f[k]); render(); toast(L('Sent. Your complaint number is ', 'ಕಳುಹಿಸಲಾಗಿದೆ. ನಿಮ್ಮ ದೂರು ಸಂಖ್ಯೆ ') + o.id); ui.f.trk = o.id; } };
 FILE.rphoto = async f => { ui.f.rphoto = await shrink(f, 300); render(); };
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-const micBtn = id => SR && !window.claude ? btn('mic', ic('mic', 20) + ' ' + L('Speak', 'ಮಾತನಾಡಿ'), 's m', `data-v="${id}"`) : '';
-A.mic = el => { const id = el.dataset.v, r = new SR(); r.lang = LANGS.find(x => x[0] === LANG)[2]; r.onresult = e => { ui.f[id] = (F(id) + ' ' + e.results[0][0].transcript).trim(); render(); }; r.onerror = () => toast(L('Could not hear you. Try again or type.', 'ಕೇಳಿಸಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ ಅಥವಾ ಟೈಪ್ ಮಾಡಿ.'), 1); r.start(); toast(L('Listening', 'ಕೇಳುತ್ತಿದ್ದೇನೆ')); };
+let activeRec = null;
+const MIC_LANGS = [['en-IN', 'English'], ['kn-IN', 'ಕನ್ನಡ'], ['hi-IN', 'हिन्दी']];
+const micLangNow = () => ui.f.micLang || (LANG === 'kn' ? 'kn-IN' : LANG === 'hi' ? 'hi-IN' : 'en-IN');
+function micBtn(id) {
+  if (!SR || window.claude) return `<span class="ty">${L('Voice input is not supported in this browser. Please type your complaint.', 'ಈ ಬ್ರೌಸರ್‌ನಲ್ಲಿ ಧ್ವನಿ ಇನ್‌ಪುಟ್ ಲಭ್ಯವಿಲ್ಲ.')}</span>`;
+  const curL = micLangNow(), listening = ui.micOn === id;
+  const sel = `<select class="in" data-f="micLang" aria-label="Voice language" style="width:auto;min-height:2.75rem;padding:.35rem .65rem;font-size:.875rem">${MIC_LANGS.map(([v, l]) => `<option value="${v}" ${curL === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
+  return `<div class="row wr" style="gap:.4rem">${sel}${listening ? btn('micStop', ic('stop', 18) + ' ' + L('Listening... Stop', 'ಕೇಳುತ್ತಿದೆ... ನಿಲ್ಲಿಸಿ'), 'd m', `data-v="${id}"`) : btn('mic', ic('mic', 18) + ' ' + L('Speak', 'ಮಾತನಾಡಿ'), 's m', `data-v="${id}"`)}</div>`;
+}
+A.micStop = () => {
+  if (activeRec) { try { activeRec.stop(); } catch (e) { } activeRec = null; }
+  ui.micOn = null; render();
+};
+A.mic = el => {
+  const id = el.dataset.v;
+  if (!SR) { ui.micErr = L('Speech recognition is not supported in this browser. Please use Chrome/Edge or type.', 'ಈ ಬ್ರೌಸರ್‌ನಲ್ಲಿ ಧ್ವನಿ ಗುರುತಿಸುವಿಕೆ ಲಭ್ಯವಿಲ್ಲ.'); return render(); }
+  if (activeRec) { try { activeRec.stop(); } catch (e) { } activeRec = null; }
+  ui.micErr = ''; ui.micOn = id;
+  const r = activeRec = new SR();
+  r.lang = micLangNow();
+  r.continuous = false;
+  r.interimResults = true;
+  const baseText = F(id);
+  r.onresult = e => {
+    let spoken = '';
+    for (let i = 0; i < e.results.length; i++) spoken += e.results[i][0].transcript;
+    const next = (baseText ? baseText + ' ' : '') + spoken.trim();
+    ui.f[id] = next.trim();
+    const ta = document.querySelector(`[data-f="${id}"]`);
+    if (ta) ta.value = ui.f[id];
+  };
+  r.onerror = e => {
+    const code = e && e.error;
+    ui.micOn = null; activeRec = null;
+    ui.micErr = code === 'not-allowed' || code === 'service-not-allowed'
+      ? L('Microphone permission denied. Allow mic access in browser settings and try again.', 'ಮೈಕ್ರೋಫೋನ್ ಅನುಮತಿ ನಿರಾಕರಿಸಲಾಗಿದೆ.')
+      : code === 'no-speech'
+        ? L('No speech detected. Tap Speak and talk clearly into the mic.', 'ಯಾವುದೇ ಮಾತು ಕೇಳಿಸಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.')
+        : L('Could not capture voice. Try again or type your complaint.', 'ಧ್ವನಿ ದಾಖಲಾಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ ಅಥವಾ ಟೈಪ್ ಮಾಡಿ.');
+    render();
+  };
+  r.onend = () => {
+    if (activeRec === r) { activeRec = null; ui.micOn = null; render(); }
+  };
+  try { r.start(); render(); } catch (e) { ui.micOn = null; activeRec = null; ui.micErr = L('Unable to start microphone.', 'ಮೈಕ್ರೋಫೋನ್ ಆರಂಭಿಸಲು ಆಗಲಿಲ್ಲ.'); render(); }
+};
 
 /* ---------- sign up ---------- */
 function vJoin() {

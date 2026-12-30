@@ -23,7 +23,7 @@ const shLangs = () => shell(L('Language and text size', 'ಭಾಷೆ ಮತ್�
 A.langs = () => { ui.sheet = 'langs'; render(); };
 A.setLang = el => { LANG = el.dataset.v; keep.set('lang', LANG); Voice.stop(); look(); document.title = LANG === 'en' ? 'Payana' : L('Payana', 'ಪಯಣ'); render(); };
 A.setSize = el => { keep.set('size', el.dataset.v); look(); render(); }; A.setTheme = el => { keep.set('theme', el.dataset.v); look(); render(); }; A.setLayout = el => { keep.set('layout', el.dataset.v); look(); render(); };
-A.autoVoice = el => { keep.set('autoVoice', el.checked); if (!el.checked) Voice.stop(); }; A.testV = () => Voice.on ? Voice.stop() : Voice.say(() => L('Welcome to Payana.', 'ಪಯಣಕ್ಕೆ ಸ್ವಾಗತ.') + ' ' + L('Every auto checked. Every fare fixed.', 'ಪ್ರತಿ ಆಟೋ ಪರಿಶೀಲಿತ. ಪ್ರತಿ ದರ ನಿಗದಿತ.'));
+A.autoVoice = el => { keep.set('autoVoice', el.checked); if (!el.checked) Voice.stop(); }; A.testV = () => Voice.on ? Voice.stop() : Voice.say(() => L('Welcome to Payana.', 'ಪಯಣಕ್ಕೆ ಸ್ವಾಗತ.') + ' ' + L('Payana — Namma Shivamogga, Namma Auto.', 'ಪಯಣ — ನಮ್ಮ ಶಿವಮೊಗ್ಗ, ನಮ್ಮ ಆಟೋ.'));
 document.addEventListener('change', e => { if (e.target.id === 'voice') { keep.set('voice.' + LANG, e.target.value); delete ui.f.voice_; render(); A.testV(); } });
 document.addEventListener('input', e => { if (e.target.id === 'rate') { keep.set('rate', +e.target.value); $('#rateN').textContent = (+e.target.value).toFixed(2) + '×'; } });
 A.saveName = async () => { if (await run('setName', { name: F('sname', Store.V.me.name) })) { delete ui.f.sname; render(); toast(L('Name saved.', 'ಹೆಸರು ಉಳಿಸಲಾಗಿದೆ.')); } };
