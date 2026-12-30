@@ -33,7 +33,12 @@ function pBook() {
   }
   const fr = dest && (dest.lat !== st.lat || home) ? Core.fare(V, { standId: st.id, from, to: [dest.lat, dest.lon], homeFrom: null, convenienceFromStand: true, atStand: !home, kmOverride: cachedR && cachedR.km, pathOverride: cachedR && cachedR.path, durationMin: cachedR && cachedR.durationMin, at: clockNow }) : null; ui.pv = fr && fr.path; ui.dest = dest; ui.pickupPt = from; ui.lastRoute = cachedR || null;
   const fl = targetAuto && targetAuto.flags && targetAuto.flags.hasFlags ? targetAuto.flags : null;
-  const needRisk = !!fl, riskOk = !needRisk || !!F('crisk');
+  const availList = ui.availDrivers || [];
+  const selAvail = ui.f.ba ? availList.find(d => d.id === ui.f.ba) : null;
+  const availFlagged = !!(selAvail && (selAvail.pendingChallansCount > 1 || selAvail.disputesCount > 1 || selAvail.incidentsCount > 1 || selAvail.pendingChallansCount > 0));
+  const anyFlagged = !!(fl || availFlagged || ui.forceRiskConsent);
+  const needRisk = anyFlagged, riskOk = !needRisk || !!F('crisk');
+  const dpdpOk = ui.f.b_dpdp !== false;
   const forOther = !!F('b_other');
   const autoBtn = (x, warnTag) => `<button class="auto ${x.flags && x.flags.hasFlags ? 'row-flag' : ''}" data-a="pickAuto" data-v="${x.id}" aria-pressed="${ui.f.ba === x.id}">${face(x, 52)}<span class="st0"><b>${esc(nm(x))}</b><span class="row wr" style="gap:.375rem"><span class="plate">${esc(x.plate)}</span>${x.night ? `<span class="chip i">${ic('moon', 14)}</span>` : V.night ? `<span class="chip x">${L('No night permit', 'ರಾತ್ರಿ ಪರವಾನಗಿ ಇಲ್ಲ')}</span>` : ''}${x.challans && x.challans.count ? `<span class="chip x">${x.challans.count} ${L('challan', 'ಚಲನ್')} · ${inr(x.challans.total)}</span>` : ''}${warnTag ? `<span class="chip w">${warnTag}</span>` : ''}${x.r.returned ? `<span class="chip o">${L('Honest return', 'ಪ್ರಾಮಾಣಿಕ')}</span>` : ''}</span><span class="ty">${esc(x.model)}, ${x.r.trips} ${L('rides', 'ಸವಾರಿ')}</span></span><span class="st0" style="text-align:end"><b class="num">${(women ? x.r.safety : x.r.driver).toFixed(1)}</b><span class="ty">${women ? L('safety', 'ಸುರಕ್ಷತೆ') : L('rating', 'ರೇಟಿಂಗ್')}</span></span></button>`;
   const complianceBox = fl ? `<section class="card pad st flagbox"><div class="row bt wr"><h2 class="h3 redt">${L('Compliance warning for this driver', 'ಈ ಚಾಲಕರ ನಿಯಮ ಉಲ್ಲಂಘನೆ ಎಚ್ಚರಿಕೆ')}</h2><span class="chip x">${L('Consent required', 'ಒಪ್ಪಿಗೆ ಅಗತ್ಯ')}</span></div><ul class="st0 sm">${fl.noNightPermit ? `<li class="redt b">• ${fl.permitSt === 'expired' ? L('Night-duty permit is EXPIRED', 'ರಾತ್ರಿ ಕರ್ತವ್ಯ ಪರವಾನಗಿ ಅವಧಿ ಮುಗಿದಿದೆ') : L('No valid night-duty permit for 22:00–05:30', '22:00–05:30ಕ್ಕೆ ಮಾನ್ಯ ರಾತ್ರಿ ಪರವಾನಗಿ ಇಲ್ಲ')}</li>` : ''}${fl.challanCount ? `<li class="redt b">• ${L(`${fl.challanCount} pending challan(s) totaling ${inr(fl.challanTotal)}`, `${fl.challanCount} ಬಾಕಿ ಚಲನ್‌ಗಳು, ಒಟ್ಟು ${inr(fl.challanTotal)}`)}${fl.challanOverdue ? ` (${fl.challanOverdue} ${L('overdue', 'ಮಿತಿ ಮೀರಿದೆ')})` : ''}</li>` : ''}</ul><p class="ty">${L('If you proceed, the Traffic Police desk will be notified with your consent, and the driver will receive a formal warning.', 'ನೀವು ಮುಂದುವರಿದರೆ, ನಿಮ್ಮ ಒಪ್ಪಿಗೆಯೊಂದಿಗೆ ಸಂಚಾರ ಪೊಲೀಸರಿಗೆ ತಿಳಿಸಲಾಗುತ್ತದೆ ಮತ್ತು ಚಾಲಕರಿಗೆ ಔಪಚಾರಿಕ ಎಚ್ಚರಿಕೆ ನೀಡಲಾಗುತ್ತದೆ.')}</p><label class="ck"><input type="checkbox" data-f="crisk" ${F('crisk') ? 'checked' : ''} data-a="criskTog"><span><b>${L('I understand these compliance issues and explicitly consent to proceed with this ride.', 'ಈ ನಿಯಮ ಉಲ್ಲಂಘನೆಗಳನ್ನು ಅರ್ಥಮಾಡಿಕೊಂಡು ಈ ಸವಾರಿ ಮುಂದುವರಿಸಲು ಸ್ಪಷ್ಟ ಒಪ್ಪಿಗೆ ನೀಡುತ್ತೇನೆ.')}</b></span></label></section>` : '';
@@ -45,9 +50,11 @@ function pBook() {
     ui.availLoading = 1;
     Store.availableDrivers().then(list => { ui.availDrivers = list; ui.availLoading = 0; render(); }).catch(() => { ui.availLoading = 0; });
   }
-  const availList = ui.availDrivers || [];
   const tCls = b => b === 'Clean Record' ? 'o' : b === 'High Risk' ? 'x' : 'w';
   const safeDrvCards = availList.map(d => `<div class="card pad st0 ${ui.f.ba === d.id ? 'flagbox' : ''}" style="${ui.f.ba === d.id ? 'border-color:var(--green)!important;background:var(--green-t)!important' : ''}"><div class="row bt wr" style="gap:.6rem"><div class="row" style="gap:.6rem">${face({ name: d.name, photo: d.photoUrl }, 48)}<div class="st0"><b>${esc(nm(d))}</b><span class="row wr" style="gap:.3rem"><span class="plate" style="font-size:.78rem">${esc(d.plate)}</span><span class="chip ${d.uidType === 'UID' ? 'i' : 'w'}" style="font-size:.7rem">${d.uidType}</span></span></div></div><span class="chip ${tCls(d.trustBadge)}">${esc(d.trustBadge)}</span></div><div class="row wr" style="gap:.35rem"><span class="chip ${d.pendingChallansCount ? 'x' : 'o'}" style="font-size:.74rem">${L('Challans:', 'ಚಲನ್:')} ${d.pendingChallansCount}</span><span class="chip ${d.disputesCount ? 'w' : 'o'}" style="font-size:.74rem">${L('Disputes:', 'ದೂರು:')} ${d.disputesCount}</span><span class="chip ${d.incidentsCount ? 'x' : 'o'}" style="font-size:.74rem">${L('Incidents:', 'ಘಟನೆ:')} ${d.incidentsCount}</span></div><div class="g2">${btn('viewSafetyProfile', L('View Profile', 'ಪ್ರೊಫೈಲ್ ನೋಡಿ'), 's m', `data-v="${d.id}"`)}${btn('selectSafeDrv', ui.f.ba === d.id ? L('Selected ✓', 'ಆಯ್ಕೆಯಾಗಿದೆ ✓') : L('Select & Book', 'ಆಯ್ಕೆ ಮಾಡಿ'), ui.f.ba === d.id ? 'g m' : 'm', `data-v="${d.id}"`)}</div></div>`).join('');
+  const inlineConsent = fr ? (needRisk
+    ? `<label class="ck flagbox" style="margin-bottom:.5rem;padding:.65rem .75rem;border-radius:10px;display:flex;gap:.55rem;align-items:flex-start"><input type="checkbox" data-f="crisk" ${F('crisk') ? 'checked' : ''} data-a="criskTog"><span class="sm"><b>${L('I acknowledge this driver has pending challans/disputes/incidents and consent to request them.', 'ಈ ಚಾಲಕರಿಗೆ ಬಾಕಿ ಚಲನ್/ದೂರು/ಘಟನೆಗಳಿವೆ ಎಂದು ತಿಳಿದು ಈ ಸವಾರಿಗೆ ಒಪ್ಪಿಗೆ ನೀಡುತ್ತೇನೆ.')}</b></span></label>`
+    : `<label class="ck" style="margin-bottom:.5rem;padding:.55rem .7rem;border-radius:10px;background:var(--bg);border:1px solid var(--line);display:flex;gap:.55rem;align-items:flex-start"><input type="checkbox" data-f="b_dpdp" ${dpdpOk ? 'checked' : ''} data-a="bDpdpTog"><span class="sm">${L('I agree to share my pickup & drop details with the assigned driver under DPDP Act, 2023', 'DPDP ಕಾಯ್ದೆ 2023ರ ಅಡಿ ನನ್ನ ಪಿಕಪ್ ಮತ್ತು ಡ್ರಾಪ್ ವಿವರಗಳನ್ನು ಚಾಲಕರೊಂದಿಗೆ ಹಂಚಿಕೊಳ್ಳಲು ಒಪ್ಪುತ್ತೇನೆ')}</span></label>`) : '';
   return `<div class="bk"><div class="bkm"><div class="map-wrap"><div class="map" data-map="book"></div>${pickOverlay}</div>${!ui.pickMode && (ui.pickHome || ui.pickTo) ? `<p class="note w b">${ui.pickHome ? L('Tap your place on the map.', 'ನಕ್ಷೆಯಲ್ಲಿ ನಿಮ್ಮ ಸ್ಥಳ ಒತ್ತಿ.') : L('Tap where you want to go.', 'ಹೋಗಬೇಕಾದ ಸ್ಥಳ ಒತ್ತಿ.')}</p>` : ''}</div><div class="bkf">
   <section class="card pad st"><div class="row end" style="align-items:flex-end"><div style="flex:1">${inp('bs', L('Pickup point', 'ಪಿಕಪ್ ಸ್ಥಳ'), { opts: V.stands.map(s => [s.id, nm(s) + (s.virtual ? L(' (Virtual)', ' (ವರ್ಚುವಲ್)') : '') + (s.open ? ' (' + (c[s.id] || 0) + ')' : L(' (closed)', ' (ಮುಚ್ಚಿದೆ)'))]), val: 'rly' })}</div>${btn('mapPick', ic('pin', 16) + ' ' + L('Pick on map', 'ನಕ್ಷೆಯಲ್ಲಿ ಆರಿಸಿ'), 's m', 'data-v="pickup"')}</div><div class="row wr" style="gap:.4rem">${btn('useMyLoc', ic('pin', 15) + ' ' + L('Use Current Location', 'ಪ್ರಸ್ತುತ ಸ್ಥಳ ಬಳಸಿ'), 's m', 'data-v="pickup"')}${home && ui.f.pickupLabel ? `<span class="ty">${L('Pinned:', 'ಸ್ಥಳ:')} <b>${esc(ui.f.pickupLabel)}</b></span>` : ''}</div>${ui.gpsErr ? `<p class="ferr" id="gpsErr">${esc(ui.gpsErr)}</p>` : ''}
   ${seg('homeSeg', home || ui.pickHome ? '1' : '0', [['0', L('I will walk to the auto stand', 'ನಾನೇ ನಿಲ್ದಾಣಕ್ಕೆ ಬರುತ್ತೇನೆ')], ['1', L('Come to my place', 'ನನ್ನ ಸ್ಥಳಕ್ಕೆ ಬನ್ನಿ')]])}
@@ -59,7 +66,7 @@ function pBook() {
   ${safeDrvCards || (all.length ? all.map(x => autoBtn(x)).join('') : `<p class="note w">${L('No auto is waiting here. We will send the nearest verified one.', 'ಇಲ್ಲಿ ಆಟೋ ಇಲ್ಲ. ಹತ್ತಿರದ ಪರಿಶೀಲಿಸಿದ ಆಟೋ ಕಳುಹಿಸುತ್ತೇವೆ.')}</p>`)}
   ${nightFallback.length ? `<div class="st0" style="margin-top:.5rem"><span class="sm b redt">${L('Without a valid night permit (explicit consent required)', 'ಮಾನ್ಯ ರಾತ್ರಿ ಪರವಾನಗಿ ಇಲ್ಲದ ಆಟೋಗಳು (ಸ್ಪಷ್ಟ ಒಪ್ಪಿಗೆ ಅಗತ್ಯ)')}</span>${nightFallback.map(x => autoBtn(x, L('Consent req.', 'ಒಪ್ಪಿಗೆ ಅಗತ್ಯ'))).join('')}</div>` : ''}</section>
   ${complianceBox}
-  <div class="${fr ? 'stick' : ''}">${btn('book', fr ? (sel ? L(`Book ${sel.name.split(' ')[0]} for ₹${fr.total}`, `${nm(sel)}, ₹${fr.total}ಗೆ ಬುಕ್ ಮಾಡಿ`) : L(`Book an auto for ₹${fr.total}`, `₹${fr.total}ಗೆ ಆಟೋ ಬುಕ್ ಮಾಡಿ`)) : L('Choose where you are going', 'ಎಲ್ಲಿಗೆ ಎಂದು ಆಯ್ಕೆ ಮಾಡಿ'), 'f', fr && riskOk ? '' : 'disabled')}</div></div></div>`;
+  <div class="${fr ? 'stick' : ''}">${inlineConsent}${btn('book', fr ? (sel ? L(`Book ${sel.name.split(' ')[0]} for ₹${fr.total}`, `${nm(sel)}, ₹${fr.total}ಗೆ ಬುಕ್ ಮಾಡಿ`) : L(`Book an auto for ₹${fr.total}`, `₹${fr.total}ಗೆ ಆಟೋ ಬುಕ್ ಮಾಡಿ`)) : L('Choose where you are going', 'ಎಲ್ಲಿಗೆ ಎಂದು ಆಯ್ಕೆ ಮಾಡಿ'), 'f', fr && riskOk && dpdpOk ? '' : 'disabled')}</div></div></div>`;
 }
 A.homeSeg = el => { if (el.dataset.v === '1') { ui.pickHome = 1; ui.pickTo = 0; } else { ui.pickHome = 0; delete ui.f.bh; } render(); if (ui.pickHome) scrollTo({ top: 0, behavior: 'smooth' }); };
 A.pickTo = () => { ui.pickTo = 1; ui.pickHome = 0; render(); scrollTo({ top: 0, behavior: 'smooth' }); };
@@ -68,16 +75,19 @@ A.geoPick = el => { const g = (ui.geoHits || [])[+el.dataset.v]; if (!g) return;
 A.pickAuto = el => { ui.f.ba = ui.f.ba === el.dataset.v ? '' : el.dataset.v; delete ui.f.crisk; render(); };
 A.forOther = el => { ui.f.b_other = el.checked; render(); };
 A.criskTog = el => { ui.f.crisk = el.checked; render(); };
+A.bDpdpTog = el => { ui.f.b_dpdp = el.checked; render(); };
 A.women = el => run('setWomen', { on: el.checked }).then(() => { ui.f.ba = ''; delete ui.f.crisk; render(); });
 A.book = async () => {
   const d = ui.dest; if (!d) return;
+  if (ui.f.b_dpdp === false) return toast(errText({ key: 'needConsent' }), 1);
   const forOther = !!F('b_other');
   if (forOther) {
     if (!F('b_rname').trim()) return toast(errText({ key: 'needName' }), 1);
     if (!/^[5-9]\d{9}$/.test(String(F('b_rphone') || '').replace(/\D/g, ''))) return toast(errText({ key: 'badPhone' }), 1);
   }
   const o = await run('book', { standId: F('bs', 'rly'), driverId: ui.f.ba || null, targetDriverId: ui.f.ba || null, home: ui.f.bh || null, pickupLabel: ui.f.pickupLabel || null, convenienceFromStand: true, atStand: !ui.f.bh, to: [d.lat, d.lon], toName: d.en, women: Store.V.me.women, consentRisks: !!F('crisk'), forOther, riderName: F('b_rname'), riderPhone: F('b_rphone'), kmOverride: ui.lastRoute && ui.lastRoute.km, pathOverride: ui.lastRoute && ui.lastRoute.path, durationMin: ui.lastRoute && ui.lastRoute.durationMin, stepsOverride: ui.lastRoute && ui.lastRoute.steps });
-  if (o) { ui.f.ba = ''; delete ui.f.crisk; delete ui.f.b_other; delete ui.f.b_rname; delete ui.f.b_rphone; ui.done = o.id; ui.auto = false; scrollTo(0, 0); render(); }
+  if (o) { ui.f.ba = ''; delete ui.f.crisk; delete ui.f.b_other; delete ui.f.b_rname; delete ui.f.b_rphone; ui.forceRiskConsent = false; ui.done = o.id; ui.auto = false; scrollTo(0, 0); render(); }
+  else { ui.forceRiskConsent = true; render(); }
 };
 const DUR = { arriving: 9e3, riding: 14e3 };
 function pTrip(t) {
