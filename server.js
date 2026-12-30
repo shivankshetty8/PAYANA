@@ -34,45 +34,75 @@ if (DEMO && !(S.passengers || []).some(p => p.phone === '5550020001')) {
   S.passengers = S.passengers || [];
   S.passengers.unshift({ id: 'P-0001', name: 'Ananya', kn: 'ಅನನ್ಯ', phone: '5550020001', women: true, at: Date.now() - 40 * Core.DAY, consentAt: Date.now() - 40 * Core.DAY, terms: Core.TERMS, train: true });
 }
-/* Clean seeded drivers to exactly 4 (2 UID + 2 TUID) and wire generated SVG document assets */
+/* Reconcile & upsert the exact 4 seeded drivers (2 UID + 2 TUID) and wire portraits/SVG docs.
+   Returns true if any missing driver/vehicle or orphan reference was repaired so caller can sync to Supabase. */
 function attachSeededDocs(state) {
+  let repaired = false;
+  state.drivers = state.drivers || [];
+  state.vehicles = state.vehicles || [];
+  const beforeDrv = state.drivers.length, beforeVeh = state.vehicles.length;
+
   // Remove obsolete seeded driver D-0004 (Lakshmi R) while preserving any custom signed-up drivers
-  state.drivers = (state.drivers || []).filter(d => !(d.id === 'D-0004' && (d.sample || d.phone === '5550010004' || d.name === 'Lakshmi R')));
-  state.vehicles = (state.vehicles || []).filter(v => !(v.id === 'V-0004' && v.plate === 'KA-14-ZY-1148'));
-  const META = {
-    'D-0001': { phone: '5550010001', owns: true, ownerName: null, ownerPhone: null, photoUrl: '/assets/drivers/manjunath.png' },
-    'D-0002': { phone: '5550010004', owns: false, ownerName: 'Ramesh Shetty', ownerPhone: '9845044556', photoUrl: '/assets/drivers/ravi.png' },
-    'D-0003': { phone: '5550010002', owns: false, ownerName: 'Suresh Gowda', ownerPhone: '9845011223', photoUrl: '/assets/drivers/imran.png' },
-    'D-0005': { phone: '5550010003', owns: true, ownerName: null, ownerPhone: null, photoUrl: '/assets/drivers/prakash.png' }
+  state.drivers = state.drivers.filter(d => !(d.id === 'D-0004' && (d.sample || d.phone === '5550010004' || d.name === 'Lakshmi R')));
+  state.vehicles = state.vehicles.filter(v => !(v.id === 'V-0004' && v.plate === 'KA-14-ZY-1148'));
+  if (state.drivers.length !== beforeDrv || state.vehicles.length !== beforeVeh) repaired = true;
+
+  // Build canonical seed reference so missing drivers/vehicles are always upserted even if Supabase already has data
+  const ref = seed(Date.now());
+  const SEED_IDS = ['D-0001', 'D-0002', 'D-0003', 'D-0005'];
+  const STAND_GPS = {
+    rly: { lat: 13.94365, lon: 75.58346 },
+    ksr: { lat: 13.92892, lon: 75.56818 },
+    pvt: { lat: 13.92955, lon: 75.56775 }
   };
-  (state.drivers || []).forEach(d => {
-    const m = META[d.id];
-    if (m && (d.sample || /^D-000[1235]$/.test(d.id || ''))) {
-      d.phone = m.phone;
-      d.owns = m.owns;
-      d.ownerName = m.ownerName;
-      d.ownerPhone = m.ownerPhone;
-      if (m.owns) {
-        if (!d.uid) d.uid = Core.code('U', d.id + '|seed');
-        d.tuid = null;
-      } else {
-        d.uid = null;
-        if (!d.tuid) d.tuid = Core.code('T', d.id + '|' + d.vehicleId + '|seed');
-      }
-      const v = (state.vehicles || []).find(x => x.id === d.vehicleId);
-      if (v) {
-        v.ownerName = m.owns ? d.name : m.ownerName;
-        v.ownerPhone = m.owns ? d.phone : m.ownerPhone;
-      }
+  const META = {
+    'D-0001': { name: 'Manjunath H', vid: 'V-0001', plate: 'KA-14-ZY-1037', stand: 'rly', phone: '5550010001', owns: true, ownerName: null, ownerPhone: null, photoUrl: '/assets/drivers/manjunath.png' },
+    'D-0002': { name: 'Ravi Shankar', vid: 'V-0002', plate: 'KA-14-ZY-1074', stand: 'rly', phone: '5550010004', owns: false, ownerName: 'Ramesh Shetty', ownerPhone: '9845044556', photoUrl: '/assets/drivers/ravi.png' },
+    'D-0003': { name: 'Imran Pasha', vid: 'V-0003', plate: 'KA-14-ZY-1111', stand: 'ksr', phone: '5550010002', owns: false, ownerName: 'Suresh Gowda', ownerPhone: '9845011223', photoUrl: '/assets/drivers/imran.png' },
+    'D-0005': { name: 'Prakash Naik', vid: 'V-0005', plate: 'KA-14-ZY-1185', stand: 'pvt', phone: '5550010003', owns: true, ownerName: null, ownerPhone: null, photoUrl: '/assets/drivers/prakash.png' }
+  };
+
+  SEED_IDS.forEach(id => {
+    const m = META[id];
+    let v = state.vehicles.find(x => x.id === m.vid || (x.plate || '').replace(/\W/g, '') === m.plate.replace(/\W/g, ''));
+    if (!v) {
+      const rv = ref.vehicles.find(x => x.id === m.vid);
+      if (rv) { v = structuredClone(rv); state.vehicles.push(v); repaired = true; console.log(`Upserted missing seeded vehicle: ${m.vid} (${m.plate})`); }
     }
-    if (!(d.sample || /^D-000[1235]$/.test(d.id || ''))) return;
+    let d = state.drivers.find(x => x.id === id);
+    if (!d) {
+      const rd = ref.drivers.find(x => x.id === id);
+      if (rd) { d = structuredClone(rd); state.drivers.push(d); repaired = true; console.log(`Upserted missing seeded driver: ${id} (${m.name})`); }
+    }
+    if (!d) return;
+    if (!d.vehicleId && v) { d.vehicleId = v.id; repaired = true; }
+    if (!d.standId) { d.standId = m.stand; repaired = true; }
+    if (!d.gps || !isFinite(d.gps.lat)) {
+      const g = STAND_GPS[d.standId] || STAND_GPS[m.stand] || STAND_GPS.ksr;
+      d.gps = { lat: g.lat, lon: g.lon, at: Date.now() };
+    }
+    d.phone = m.phone;
+    d.owns = m.owns;
+    d.ownerName = m.ownerName;
+    d.ownerPhone = m.ownerPhone;
+    if (d.status !== 'suspended') d.status = 'approved';
+    if (m.owns) {
+      if (!d.uid) d.uid = Core.code('U', d.id + '|seed');
+      d.tuid = null;
+    } else {
+      d.uid = null;
+      if (!d.tuid) d.tuid = Core.code('T', d.id + '|' + d.vehicleId + '|seed');
+    }
+    if (v) {
+      v.ownerName = m.owns ? d.name : m.ownerName;
+      v.ownerPhone = m.owns ? d.phone : m.ownerPhone;
+    }
     if (!d.photo || !/^data:image\//.test(d.photo)) {
-      d.photo = (m && m.photoUrl) || `/assets/drivers/${d.id}/photo.svg`;
-      d.photoUrl = d.photo;
+      d.photo = m.photoUrl;
+      d.photoUrl = m.photoUrl;
     }
     if (d.docs && d.docs.dl && !d.docs.dl.file) d.docs.dl.imageUrl = `/assets/drivers/${d.id}/dl.svg`;
     if (d.docs && d.docs.badge && !d.docs.badge.file) d.docs.badge.imageUrl = `/assets/drivers/${d.id}/psv_badge.svg`;
-    const v = (state.vehicles || []).find(x => x.id === d.vehicleId);
     if (v && v.docs) {
       if (v.docs.rc && !v.docs.rc.file) v.docs.rc.imageUrl = `/assets/drivers/${d.id}/rc.svg`;
       if (v.docs.permit && !v.docs.permit.file) v.docs.permit.imageUrl = `/assets/drivers/${d.id}/permit.svg`;
@@ -82,6 +112,20 @@ function attachSeededDocs(state) {
     }
     d.documents = Core.buildDocuments(state, d, Date.now(), false);
   });
+
+  // Remove orphaned references to deleted seeded driver D-0004 & ensure CH-0049 links to Imran Pasha (D-0003)
+  const validDrv = new Set(state.drivers.map(d => d.id));
+  ['challans', 'permits', 'inspections'].forEach(k => {
+    if (!Array.isArray(state[k])) return;
+    const prev = state[k].length;
+    state[k] = state[k].filter(x => !(x.driverId === 'D-0004' && !validDrv.has('D-0004')));
+    if (state[k].length !== prev) repaired = true;
+  });
+  const ch49 = (state.challans || []).find(c => c.id === 'CH-0049');
+  if (ch49 && (ch49.driverId !== 'D-0003' || ch49.plate !== 'KA-14-ZY-1111')) {
+    ch49.driverId = 'D-0003'; ch49.vehicleId = 'V-0003'; ch49.plate = 'KA-14-ZY-1111'; repaired = true;
+  }
+  return repaired;
 }
 attachSeededDocs(S);
 let timer = null, sbBusy = false, sbDirty = false;
