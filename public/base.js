@@ -267,28 +267,128 @@ let toastT; function toast(m, bad) { let t = $('#toast'); if (!t) { t = document
 function qrSvg(text) { const q = qrcode(0, 'M'); q.addData(text); q.make(); const n = q.getModuleCount(); let p = ''; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) p += `M${x} ${y}h1v1h-1z`; return `<svg viewBox="-1 -1 ${n + 2} ${n + 2}" shape-rendering="crispEdges" role="img" aria-label="QR"><path d="${p}" fill="#0A1B33"/></svg>`; }
 const codeUrl = c => (window.claude ? PUBLIC_URL : /^https?:$/.test(location.protocol) ? location.origin + location.pathname : PUBLIC_URL) + '#v-' + c;
 function shrink(file, max, q) { max = max || 900; q = typeof q === 'number' ? q : 0.75; return new Promise((ok, no) => { if (!file) return ok(null); if (!/^image\//.test(file.type)) return no({ key: 'bad' }); const i = new Image(), u = URL.createObjectURL(file); i.onload = () => { const k = Math.min(1, max / Math.max(i.width, i.height)), c = document.createElement('canvas'); c.width = Math.round(i.width * k); c.height = Math.round(i.height * k); c.getContext('2d').drawImage(i, 0, 0, c.width, c.height); URL.revokeObjectURL(u); ok(c.toDataURL('image/jpeg', q)); }; i.onerror = () => no({ key: 'bad' }); i.src = u; }); }
-async function readQr(file) { const i = new Image(), u = URL.createObjectURL(file); await new Promise((ok, no) => { i.onload = ok; i.onerror = () => no({ key: 'bad' }); i.src = u; }); for (const m of [900, 1500, 500]) { const k = Math.min(1, m / Math.max(i.width, i.height)), c = document.createElement('canvas'); c.width = Math.round(i.width * k); c.height = Math.round(i.height * k); const g = c.getContext('2d'); g.drawImage(i, 0, 0, c.width, c.height); const r = jsQR(g.getImageData(0, 0, c.width, c.height).data, c.width, c.height); if (r) { URL.revokeObjectURL(u); return r.data; } } return null; }
-/* ---------- live camera: reads the QR while you point at it. Nothing is saved or sent. The number can be typed in the same place. ---------- */
+function parseQrCode(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  if (s[0] === '{') {
+    try { const j = JSON.parse(s); const v = j.plate || j.code || j.q || j.c || j.id; if (v) return String(v).trim(); } catch (e) { }
+  }
+  const hashM = /#v-([A-Za-z0-9-]+)/i.exec(s);
+  if (hashM) return hashM[1].trim();
+  if (/^https?:\/\//i.test(s) || s.includes('?')) {
+    try {
+      const qs = s.includes('?') ? s.slice(s.indexOf('?') + 1).split('#')[0] : '';
+      const p = new URLSearchParams(qs);
+      const v = p.get('plate') || p.get('q') || p.get('c') || p.get('code') || p.get('id');
+      if (v) return v.trim();
+    } catch (e) { }
+  }
+  const plateM = /KA[\s-]?\d{2}[\s-]?[A-Z]{1,2}[\s-]?\d{4}/i.exec(s);
+  if (plateM) return plateM[0].toUpperCase().replace(/\s+/g, '-');
+  return s;
+}
+async function readQr(file) {
+  const i = new Image(), u = URL.createObjectURL(file);
+  await new Promise((ok, no) => { i.onload = ok; i.onerror = () => no({ key: 'bad' }); i.src = u; });
+  try {
+    if (window.BarcodeDetector) {
+      try {
+        const bd = new BarcodeDetector({ formats: ['qr_code'] });
+        const found = await bd.detect(i);
+        if (found && found.length && found[0].rawValue) { URL.revokeObjectURL(u); return found[0].rawValue; }
+      } catch (e) { }
+    }
+    for (const m of [1280, 900, 1600, 600]) {
+      const k = Math.min(1, m / Math.max(i.width, i.height)), c = document.createElement('canvas');
+      c.width = Math.round(i.width * k); c.height = Math.round(i.height * k);
+      const g = c.getContext('2d'); g.drawImage(i, 0, 0, c.width, c.height);
+      const r = window.jsQR && jsQR(g.getImageData(0, 0, c.width, c.height).data, c.width, c.height, { inversionAttempts: 'attemptBoth' });
+      if (r && r.data) { URL.revokeObjectURL(u); return r.data; }
+    }
+    return null;
+  } finally { URL.revokeObjectURL(u); }
+}
+/* ---------- live camera: dual-engine BarcodeDetector + jsQR (attemptBoth). Nothing is saved or sent. ---------- */
 const Cam = {
-  st: null, el: null,
-  close() { if (this.st) this.st.getTracks().forEach(t => t.stop()); this.st = null; if (this.el) this.el.remove(); this.el = null; clearTimeout(this.t); },
-  hit(c) { const f = this.cb; this.close(); if (navigator.vibrate) try { navigator.vibrate(60); } catch (e) { } f(c); },
+  st: null, el: null, t: null, raf: null,
+  close() {
+    if (this.raf) { cancelAnimationFrame(this.raf); this.raf = null; }
+    if (this.t) { clearTimeout(this.t); this.t = null; }
+    if (this.st) this.st.getTracks().forEach(t => t.stop());
+    this.st = null;
+    if (this.el) this.el.remove();
+    this.el = null;
+  },
+  hit(raw) {
+    const parsed = parseQrCode(raw);
+    const f = this.cb;
+    this.close();
+    if (navigator.vibrate) try { navigator.vibrate(60); } catch (e) { }
+    if (f) f(parsed);
+  },
   async open(cb, ph) {
-    this.close(); this.cb = cb; Voice.stop(); const d = this.el = document.createElement('div'); d.className = 'camw'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-label', L('Scan the QR', 'ಕ್ಯೂಆರ್ ಸ್ಕ್ಯಾನ್ ಮಾಡಿ'));
-    d.innerHTML = `<div class="camb"><div class="row bt"><h2 class="h2">${L('Scan the QR', 'ಕ್ಯೂಆರ್ ಸ್ಕ್ಯಾನ್ ಮಾಡಿ')}</h2><button class="ib" data-c="x" aria-label="${L('Close', 'ಮುಚ್ಚಿ')}">${ic('x')}</button></div><div class="camv"><video playsinline muted autoplay></video><i></i><span class="live" hidden>${L('Camera is on', 'ಕ್ಯಾಮೆರಾ ಆನ್ ಆಗಿದೆ')}</span></div><p class="camt" role="status">${L('Opening the camera', 'ಕ್ಯಾಮೆರಾ ತೆರೆಯುತ್ತಿದೆ')}</p><div class="cama"></div><label class="fl"><span>${L('Or type the number', 'ಅಥವಾ ಸಂಖ್ಯೆ ನಮೂದಿಸಿ')}</span><span class="row"><input class="in" id="camno" autocomplete="off" autocapitalize="characters" placeholder="${esc(ph || 'KA-14-ZY-1037')}"><button class="btn" data-c="no">${L('Check', 'ಪರಿಶೀಲಿಸಿ')}</button></span></label></div>`;
-    document.body.append(d); const no = $('#camno', d), typed = () => no.value.trim() ? this.hit(no.value.trim()) : toast(errText({ key: 'needNo' }), 1);
-    d.addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (b) b.dataset.c === 'x' ? this.close() : typed(); }); d.addEventListener('keydown', e => { if (e.key === 'Escape') this.close(); if (e.key === 'Enter' && e.target === no) typed(); });
-    d.addEventListener('change', async e => { const f = e.target.files && e.target.files[0]; if (!f) return; e.target.value = ''; try { const c = await readQr(f); c ? this.hit(c) : toast(L('No QR seen. Go closer and try again.', 'ಕ್ಯೂಆರ್ ಕಾಣಲಿಲ್ಲ. ಹತ್ತಿರದಿಂದ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.'), 1); } catch (x) { toast(errText(x), 1); } });
-    const md = navigator.mediaDevices; if (!md || !md.getUserMedia) return this.fail(d); tabKeep.set('cam', { at: Date.now(), view: ui.view, sub: ui.sub, mode: ui.mode }); let st;
-    try { st = await md.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false }); } catch (e) { return this.fail(d, e && e.name); }
-    tabKeep.set('cam', null); if (this.el !== d) return st.getTracks().forEach(t => t.stop()); this.st = st; const v = $('video', d); v.srcObject = st; try { await v.play(); } catch (e) { }
-    $('.live', d).hidden = false; $('.camt', d).textContent = L('Point the camera at the QR on the auto. It reads by itself.', 'ಆಟೋದಲ್ಲಿರುವ ಕ್ಯೂಆರ್ ಕಡೆ ಕ್ಯಾಮೆರಾ ಹಿಡಿಯಿರಿ. ತಾನಾಗಿ ಓದುತ್ತದೆ.');
-    const c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }); let n = 0;
-    const look1 = () => { if (this.el !== d) return; if (v.videoWidth) { const k = Math.min(1, [640, 960, 480][n++ % 3] / Math.max(v.videoWidth, v.videoHeight)); c.width = Math.round(v.videoWidth * k); c.height = Math.round(v.videoHeight * k); g.drawImage(v, 0, 0, c.width, c.height); const r = jsQR(g.getImageData(0, 0, c.width, c.height).data, c.width, c.height, { inversionAttempts: n % 4 ? 'dontInvert' : 'attemptBoth' }); if (r && r.data) return this.hit(r.data); } this.t = setTimeout(look1, 110); }; look1();
+    this.close(); this.cb = cb; Voice.stop();
+    const d = this.el = document.createElement('div');
+    d.className = 'camw'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-label', L('Scan the QR', 'ಕ್ಯೂಆರ್ ಸ್ಕ್ಯಾನ್ ಮಾಡಿ'));
+    d.innerHTML = `<div class="camb"><div class="row bt"><h2 class="h2">${L('Scan the QR', 'ಕ್ಯೂಆರ್ ಸ್ಕ್ಯಾನ್ ಮಾಡಿ')}</h2><button class="ib" data-c="x" aria-label="${L('Close', 'ಮುಚ್ಚಿ')}">${ic('x')}</button></div><div class="camv"><video playsinline muted autoplay></video><i></i><span class="live" hidden>${L('Camera is on', 'ಕ್ಯಾಮೆರಾ ಆನ್ ಆಗಿದೆ')}</span></div><p class="camt" role="status">${L('Opening the camera', 'ಕ್ಯಾಮೆರಾ ತೆರೆಯುತ್ತಿದೆ')}</p><div class="cama"><label class="btn s f" style="cursor:pointer;margin-bottom:.5rem">${ic('cam', 20)} ${L('Take Photo / Upload QR', 'ಫೋಟೋ ತೆಗೆಯಿರಿ / ಕ್ಯೂಆರ್ ಅಪ್‌ಲೋಡ್')}<input type="file" accept="image/*" capture="environment" hidden></label></div><label class="fl"><span>${L('Or type the number', 'ಅಥವಾ ಸಂಖ್ಯೆ ನಮೂದಿಸಿ')}</span><span class="row"><input class="in" id="camno" autocomplete="off" autocapitalize="characters" placeholder="${esc(ph || 'KA-14-ZY-1074')}"><button class="btn" data-c="no">${L('Check', 'ಪರಿಶೀಲಿಸಿ')}</button></span></label></div>`;
+    document.body.append(d);
+    const no = $('#camno', d), typed = () => no.value.trim() ? this.hit(no.value.trim()) : toast(errText({ key: 'needNo' }), 1);
+    d.addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (b) b.dataset.c === 'x' ? this.close() : typed(); });
+    d.addEventListener('keydown', e => { if (e.key === 'Escape') this.close(); if (e.key === 'Enter' && e.target === no) typed(); });
+    d.addEventListener('change', async e => {
+      const f = e.target.files && e.target.files[0]; if (!f) return; e.target.value = '';
+      try {
+        const c = await readQr(f);
+        if (c) this.hit(c); else toast(L('No QR seen. Go closer and try again.', 'ಕ್ಯೂಆರ್ ಕಾಣಲಿಲ್ಲ. ಹತ್ತಿರದಿಂದ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.'), 1);
+      } catch (x) { toast(errText(x), 1); }
+    });
+    const md = navigator.mediaDevices; if (!md || !md.getUserMedia) return this.fail(d);
+    tabKeep.set('cam', { at: Date.now(), view: ui.view, sub: ui.sub, mode: ui.mode });
+    let st;
+    try {
+      st = await md.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 }, advanced: [{ focusMode: 'continuous' }] }, audio: false });
+    } catch (e) {
+      try { st = await md.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false }); }
+      catch (e2) { return this.fail(d, e2 && e2.name); }
+    }
+    tabKeep.set('cam', null);
+    if (this.el !== d) return st.getTracks().forEach(t => t.stop());
+    this.st = st;
+    const v = $('video', d); v.srcObject = st; v.setAttribute('playsinline', ''); v.muted = true;
+    try { await v.play(); } catch (e) { }
+    $('.live', d).hidden = false;
+    $('.camt', d).textContent = L('Point the camera at the QR on the auto. It reads by itself.', 'ಆಟೋದಲ್ಲಿರುವ ಕ್ಯೂಆರ್ ಕಡೆ ಕ್ಯಾಮೆರಾ ಹಿಡಿಯಿರಿ. ತಾನಾಗಿ ಓದುತ್ತದೆ.');
+    const c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true });
+    let bd = null;
+    if (window.BarcodeDetector) { try { bd = new BarcodeDetector({ formats: ['qr_code'] }); } catch (e) { bd = null; } }
+    let busy = false;
+    const look1 = async () => {
+      if (this.el !== d) return;
+      if (!busy && v.videoWidth > 0 && v.videoHeight > 0) {
+        busy = true;
+        try {
+          if (bd) {
+            const res = await bd.detect(v);
+            if (res && res.length && res[0].rawValue) return this.hit(res[0].rawValue);
+          }
+          c.width = v.videoWidth; c.height = v.videoHeight;
+          g.drawImage(v, 0, 0, c.width, c.height);
+          const imgData = g.getImageData(0, 0, c.width, c.height);
+          const r = window.jsQR && jsQR(imgData.data, c.width, c.height, { inversionAttempts: 'attemptBoth' });
+          if (r && r.data) return this.hit(r.data);
+        } catch (e) { }
+        busy = false;
+      }
+      this.t = setTimeout(() => { this.raf = requestAnimationFrame(look1); }, 150);
+    };
+    look1();
   },
   fail(d, why) {
-    if (this.el !== d) return; $('.camv', d).hidden = true; $('.camt', d).textContent = why === 'NotFoundError' ? L('No camera was found on this device. Type the number instead.', 'ಈ ಸಾಧನದಲ್ಲಿ ಕ್ಯಾಮೆರಾ ಇಲ್ಲ. ಸಂಖ್ಯೆ ನಮೂದಿಸಿ.') : L('The live camera is blocked here. Allow the camera for this page in your browser, or type the number.', 'ಇಲ್ಲಿ ಲೈವ್ ಕ್ಯಾಮೆರಾ ತಡೆಯಲಾಗಿದೆ. ಬ್ರೌಸರ್‌ನಲ್ಲಿ ಈ ಪುಟಕ್ಕೆ ಕ್ಯಾಮೆರಾ ಅನುಮತಿಸಿ ಅಥವಾ ಸಂಖ್ಯೆ ನಮೂದಿಸಿ.');
-    if (matchMedia('(pointer:coarse)').matches) $('.cama', d).innerHTML = `<label class="btn s f" style="cursor:pointer">${ic('cam', 20)} ${L('Open the phone camera', 'ಫೋನ್ ಕ್ಯಾಮೆರಾ ತೆರೆಯಿರಿ')}<input type="file" accept="image/*" capture="environment" hidden></label>`;
+    if (this.el !== d) return;
+    $('.camv', d).hidden = true;
+    $('.camt', d).textContent = why === 'NotFoundError'
+      ? L('No camera was found on this device. Use "Take Photo / Upload QR" or type the number.', 'ಈ ಸಾಧನದಲ್ಲಿ ಕ್ಯಾಮೆರಾ ಇಲ್ಲ. ಫೋಟೋ ಅಪ್‌ಲೋಡ್ ಮಾಡಿ ಅಥವಾ ಸಂಖ್ಯೆ ನಮೂದಿಸಿ.')
+      : L('Live camera is blocked here. Use "Take Photo / Upload QR" below or type the number.', 'ಇಲ್ಲಿ ಲೈವ್ ಕ್ಯಾಮೆರಾ ತಡೆಯಲಾಗಿದೆ. ಕೆಳಗಿನ ಫೋಟೋ ಬಟನ್ ಬಳಸಿ ಅಥವಾ ಸಂಖ್ಯೆ ನಮೂದಿಸಿ.');
   }
 };
 let saver = null; if (window.claude && claude.use) claude.use('downloads').then(d => { saver = d; }).catch(() => { });

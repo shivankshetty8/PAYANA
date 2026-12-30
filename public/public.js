@@ -280,7 +280,7 @@ function vCheck() {
   const r = ui.res; SAY = r ? L(RES[r.result][1], RES[r.result][2]) + '. ' + L(RES[r.result][3], RES[r.result][4]) + (r.card ? ' ' + L('Driver', 'ಚಾಲಕ') + ' ' + nm(r.card) + ', ' + r.card.plate : '') : '';
   return page(`<h1 class="h1">${L('Auto check', 'ಆಟೋ ಪರಿಶೀಲನೆ')}</h1>${r ? resCard(r) : ''}${r && r.result !== 'ok' ? btn('report', ic('flag', 20) + ' ' + L('Tell the traffic police', 'ಸಂಚಾರ ಪೊಲೀಸರಿಗೆ ತಿಳಿಸಿ'), 'd f') : ''}<section class="card pad st"><h2 class="h3">${L('Check another', 'ಇನ್ನೊಂದು ಪರಿಶೀಲಿಸಿ')}</h2>${checkBox('KA-14-ZY-1111')}</section>`, { back: 1, cls: 'nar' });
 }
-async function check(c) { try { ui.res = await Store.lookup(c); ui.f.rplate = ui.res.card ? ui.res.card.plate : /^[A-Z]{2}/.test(String(c).toUpperCase()) ? String(c).toUpperCase() : ''; go('check'); } catch (e) { toast(errText(e), 1); } }
+async function check(c) { const clean = typeof parseQrCode === 'function' ? parseQrCode(c) : String(c || '').trim(); ui.f.chk = clean; try { ui.res = await Store.lookup(clean); ui.f.rplate = ui.res.card ? ui.res.card.plate : /^[A-Z]{2}/.test(clean.toUpperCase()) ? clean.toUpperCase() : ''; go('check'); } catch (e) { toast(errText(e), 1); } }
 A.check = () => F('chk').trim() ? check(F('chk')) : toast(errText({ key: 'needNo' }), 1);
 const FILE = {};
 /* ---------- report without an account ---------- */
