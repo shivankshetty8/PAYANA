@@ -33,7 +33,7 @@
     <text x="270" y="220" class="val">Prakash Naik</text>
 
     <text x="530" y="198" class="lbl">Vehicle Model</text>
-    <text x="530" y="220" class="val">TVS King</text>
+    <text x="530" y="220" class="val">Bajaj RE LPG</text>
 
     <text x="38" y="266" class="lbl">Inspection Centre</text>
     <text x="38" y="288" class="val">RTO Inspection Track, Shivamogga (KA-14)</text>
@@ -45,7 +45,7 @@
     <text x="270" y="352" class="val mono" fill="#1A1A1A">2027-06-03</text>
 
     <text x="530" y="330" class="lbl">Inspector ID</text>
-    <text x="530" y="352" class="val mono">MV-INSP-KA14-05</text>
+    <text x="530" y="352" class="val mono">MV-INSP-KA14-04</text>
 
     <line x1="500" y1="412" x2="700" y2="412" stroke="#1A1A1A" stroke-width="1"/>
     <text x="600" y="427" text-anchor="middle" font-size="10" font-weight="600" fill="#5C5C5C">Motor Vehicles Inspector Signature</text>

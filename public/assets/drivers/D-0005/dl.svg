@@ -52,10 +52,10 @@
     <text x="190" y="306" class="val mono">2028-11-29</text>
 
     <text x="456" y="286" class="lbl">Date of Birth</text>
-    <text x="456" y="306" class="val mono">30-07-1989</text>
+    <text x="456" y="306" class="val mono">18-02-1993</text>
 
     <text x="190" y="340" class="lbl">Residential Address</text>
-    <text x="190" y="359" font-size="13" font-weight="600" fill="#3D3D3D">17, B.H. Road, Near KSRTC Depot, Shivamogga 577201</text>
+    <text x="190" y="359" font-size="13" font-weight="600" fill="#3D3D3D">42, Vidya Nagar 4th Cross, Shivamogga 577203</text>
 
     <!-- Signature & QR -->
     <line x1="38" y1="406" x2="178" y2="406" stroke="#1A1A1A" stroke-width="1"/>

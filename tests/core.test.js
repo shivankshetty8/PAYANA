@@ -26,7 +26,7 @@ test('ride needs the passenger code; overcharge is worked out', () => {
 test('roles: nobody can do another role\'s work', () => { const s = make(); fails('forbidden', () => act(s, P, 'decidePermit', { id: 'NP-0021', do: 'approve' })); fails('forbidden', () => act(s, O, 'saveFare', { min: 1 })); fails('forbidden', () => act(s, { role: 'public' }, 'addChallans', { rows: [] })); act(s, AD, 'saveFare', { min: 45 }); assert.equal(s.settings.fare.min, 45); });
 test('public check shows no phone, Aadhaar or document number', () => { const s = make(), d = s.drivers[0], out = JSON.stringify(Core.lookup(s, d.uid, NOW)); [d.phone, d.docs.dl.no, d.docs.pvc.no].forEach(x => assert.ok(!out.includes(x))); assert.equal(Core.view(s, { role: 'public' }).drivers, undefined); });
 test('deleting data removes the person', () => { const s = make(); act(s, P, 'eraseMe'); assert.ok(!JSON.stringify(s).includes('5550020001')); assert.ok(!s.trips.some(t => t.passengerId === 'P-0001')); fails('eraseChallan', () => act(s, RAVI, 'eraseMe')); });
-test('activity log shows tampering', () => { const s = make(); act(s, O, 'decidePermit', { id: 'NP-0021', do: 'approve' }); act(s, O, 'setChallan', { id: 'CH-0058', st: 'paid' }); assert.ok(Core.auditCheck(s).ok); s.audit[0].detail = 'changed'; assert.equal(Core.auditCheck(s).ok, false); });
+test('activity log shows tampering', () => { const s = make(); act(s, O, 'decidePermit', { id: 'NP-0020', do: 'suspend', note: 'Test audit' }); act(s, O, 'setChallan', { id: 'CH-0058', st: 'paid' }); assert.ok(Core.auditCheck(s).ok); s.audit[0].detail = 'changed'; assert.equal(Core.auditCheck(s).ok, false); });
 test('complaints are sorted from English and Kannada words', () => { assert.deepEqual(['driver was drunk', 'asked ₹30 extra', 'ಹೆಚ್ಚು ಹಣ ಕೇಳಿದರು', 'ಕುಡಿದು ಓಡಿಸಿದರು', 'left my bag'].map(Core.sortText), ['unsafe', 'overcharge', 'overcharge', 'unsafe', 'lost']); });
 test('swapping a wrong auto gives a new driver and a new ride code', () => { const s = make('15:00'), { id } = act(s, P, 'book', { standId: 'rly', driverId: 'D-0001', ...KSR }), t = () => s.trips.find(x => x.id === id), old = t().otp; act(s, P, 'checkAuto', { id, code: 'KA-14-ZY-1074' }); act(s, P, 'reassign', { id }); assert.notEqual(t().driverId, 'D-0001'); assert.notEqual(t().otp, old); assert.equal(t().checked, null); });
 test('expired, suspended, cancelled and missing night permits are told apart', () => { const s = make('23:30'), see = pl => Core.lookup(s, pl, Core.clock(s, NOW)).result; assert.equal(see('KA-14-ZY-1185'), 'permit_expired'); assert.equal(see('KA-14-ZY-1074'), 'nonight'); assert.equal(see('KA-14-ZY-1037'), 'ok'); const p = s.permits.find(x => x.driverId === 'D-0001' && Core.permitState(x, NOW) === 'active'); act(s, O, 'decidePermit', { id: p.id, do: 'suspend', note: 'Test' }); assert.equal(see('KA-14-ZY-1037'), 'permit_suspended'); });
@@ -173,7 +173,7 @@ test('all 8 driver/vehicle documents can be uploaded and driver profile photo up
   assert.equal(ravi.lang, 'hi');
   assert.equal(ravi.photoStatus, 'pending');
   assert.equal(ravi.pendingPhoto, 'data:image/jpeg;base64,/9j/4AAQ');
-  assert.equal(Core.lookup(s, ravi.tuid, NOW).card.photo, null);
+  assert.equal(Core.lookup(s, ravi.tuid, NOW).card.photo, '/assets/drivers/D-0002/photo.svg');
   fails('forbidden', () => act(s, RAVI, 'decidePhoto', { id: 'D-0002', ok: true }));
   act(s, O, 'decidePhoto', { id: 'D-0002', ok: true });
   assert.equal(ravi.photoStatus, 'approved');
@@ -349,9 +349,25 @@ test('security and integrity guards: demo RBAC, duplicate pay/rate/refund, permi
 
 test('RTO fine schedule, auto-locked officer fines, 3-notice tracking, and 15-day/3-notice suspend lock', () => {
   const s = make('15:00');
+  // Exactly 4 seeded drivers (2 UID + 2 TUID) with strict document ownership
+  assert.equal(s.drivers.length, 4);
+  const imran = s.drivers.find(d => d.id === 'D-0003');
+  const imranDocs = Core.buildDocuments(s, imran, NOW, false);
+  assert.equal(imranDocs.dl.holderType, 'driver');
+  assert.equal(imranDocs.dl.holderName, 'Imran Pasha');
+  assert.equal(imranDocs.rc.holderType, 'owner');
+  assert.equal(imranDocs.rc.holderName, 'Suresh Gowda');
+  assert.equal(imranDocs.permit.holderName, 'Suresh Gowda');
+  assert.equal(imranDocs.fc.holderName, 'Suresh Gowda');
+  assert.equal(imranDocs.puc.holderName, 'Suresh Gowda');
+  assert.equal(imranDocs.insurance.holderName, 'Suresh Gowda');
+  const manju = s.drivers.find(d => d.id === 'D-0001');
+  const manjuDocs = Core.buildDocuments(s, manju, NOW, false);
+  assert.equal(manjuDocs.rc.holderType, 'driver');
+  assert.equal(manjuDocs.rc.holderName, 'Manjunath H');
   // Seeded challans match official Karnataka / Shivamogga RTO schedule
   assert.equal(s.challans.find(c => c.id === 'CH-0053').amount, 1000);
-  assert.equal(s.challans.find(c => c.id === 'CH-0056').amount, 1000);
+  assert.equal(s.challans.find(c => c.id === 'CH-0055').amount, 500);
   assert.equal(s.challans.find(c => c.id === 'CH-0049').amount, 2000);
   assert.equal(s.challans.find(c => c.id === 'CH-0058').amount, 500);
   assert.equal(s.challans.find(c => c.id === 'CH-0052').amount, 500);

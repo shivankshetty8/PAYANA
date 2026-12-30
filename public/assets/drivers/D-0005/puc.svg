@@ -29,11 +29,11 @@
     <text x="38" y="196" class="lbl">Vehicle Number</text>
     <text x="38" y="218" class="val mono">KA-14-ZY-1185</text>
 
-    <text x="270" y="196" class="lbl">Centre Code</text>
-    <text x="270" y="218" class="val mono">KA-14-ET-04</text>
+    <text x="270" y="196" class="lbl">Registered Owner</text>
+    <text x="270" y="218" class="val">Prakash Naik</text>
 
-    <text x="480" y="196" class="lbl">Emission Norm</text>
-    <text x="480" y="218" class="val">BS-VI / CNG Auto</text>
+    <text x="520" y="196" class="lbl">Centre Code</text>
+    <text x="520" y="218" class="val mono">KA-14-ET-04</text>
 
     <!-- Readings table -->
     <rect x="38" y="242" width="684" height="84" rx="4" fill="#F8F7F4" stroke="#D5D1C7"/>
@@ -44,10 +44,10 @@
     <text x="286" y="263" class="lbl">Measured Value</text>
     <text x="514" y="263" class="lbl">Permissible Limit</text>
     <text x="58" y="297" class="val">CO (Carbon Monoxide)</text>
-    <text x="286" y="297" class="val mono" fill="#0F5F42">0.12%</text>
+    <text x="286" y="297" class="val mono" fill="#0F5F42">0.24%</text>
     <text x="514" y="297" class="val mono">≤ 0.50%</text>
     <text x="58" y="317" font-size="12.5" font-weight="700" fill="#1A1A1A">HC (Hydrocarbons)</text>
-    <text x="286" y="317" font-size="12.5" font-weight="700" class="mono" fill="#0F5F42">212 ppm</text>
+    <text x="286" y="317" font-size="12.5" font-weight="700" class="mono" fill="#0F5F42">194 ppm</text>
     <text x="514" y="317" font-size="12.5" font-weight="700" class="mono">≤ 750 ppm</text>
 
     <text x="38" y="362" class="lbl">Test Date</text>

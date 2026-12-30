@@ -29,11 +29,11 @@
     <text x="38" y="196" class="lbl">Vehicle Number</text>
     <text x="38" y="218" class="val mono">KA-14-ZY-1037</text>
 
-    <text x="270" y="196" class="lbl">Centre Code</text>
-    <text x="270" y="218" class="val mono">KA-14-ET-04</text>
+    <text x="270" y="196" class="lbl">Registered Owner</text>
+    <text x="270" y="218" class="val">Manjunath H</text>
 
-    <text x="480" y="196" class="lbl">Emission Norm</text>
-    <text x="480" y="218" class="val">BS-VI / CNG Auto</text>
+    <text x="520" y="196" class="lbl">Centre Code</text>
+    <text x="520" y="218" class="val mono">KA-14-ET-04</text>
 
     <!-- Readings table -->
     <rect x="38" y="242" width="684" height="84" rx="4" fill="#F8F7F4" stroke="#D5D1C7"/>

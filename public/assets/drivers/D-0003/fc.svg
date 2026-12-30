@@ -29,8 +29,8 @@
     <text x="38" y="198" class="lbl">Vehicle Number</text>
     <text x="38" y="220" class="val mono">KA-14-ZY-1111</text>
 
-    <text x="270" y="198" class="lbl">Registered Owner</text>
-    <text x="270" y="220" class="val">Imran Pasha</text>
+    <text x="270" y="198" class="lbl">Registered Owner · Owner</text>
+    <text x="270" y="220" class="val">Suresh Gowda</text>
 
     <text x="530" y="198" class="lbl">Vehicle Model</text>
     <text x="530" y="220" class="val">Bajaj RE LPG</text>

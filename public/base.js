@@ -171,7 +171,22 @@ function docFlashcard(doc, driverId) {
   const pillCls = ['valid', 'soon', 'ok', 'active'].includes(st) ? (hasPhoto ? 'o' : 'w') : st === 'pending' ? 'w' : 'x';
   const pillTxt = !hasPhoto && ['valid', 'soon', 'ok', 'active'].includes(st) ? L('Photo Needed', 'ಫೋಟೋ ಬೇಕು') : tr('st', st);
   const expStr = doc.expiry ? day(doc.expiry) : (st === 'missing' ? L('Not uploaded', 'ಅಪ್‌ಲೋಡ್ ಆಗಿಲ್ಲ') : '—');
-  return `<button type="button" class="flash-card" data-a="openDoc" data-d="${esc(driverId)}" data-k="${esc(doc.key)}"><div class="row bt wr" style="gap:.5rem"><b class="flash-title">${esc(title)}</b><span class="chip ${pillCls}">${esc(pillTxt)}</span></div><div class="flash-num ltr">${esc(doc.number || '—')}</div><div class="row bt" style="gap:.5rem"><span class="ty">${L('Valid till', 'ಮಾನ್ಯತೆ')}: ${esc(expStr)}</span><span class="flash-open">${L('Open →', 'ತೆರೆಯಿರಿ →')}</span></div></button>`;
+  const holderLine = doc.holderType === 'owner'
+    ? `<span class="ty b" style="color:var(--amber)">${L('Owner', 'ಮಾಲೀಕ')}: ${esc(doc.holderName || 'Vehicle Owner')}</span>`
+    : `<span class="ty">${L('Issued to Driver', 'ಚಾಲಕರ ಹೆಸರಿನಲ್ಲಿ')}: ${esc(doc.holderName || '')}</span>`;
+  return `<button type="button" class="flash-card" data-a="openDoc" data-d="${esc(driverId)}" data-k="${esc(doc.key)}"><div class="row bt wr" style="gap:.5rem"><b class="flash-title">${esc(title)}</b><span class="chip ${pillCls}">${esc(pillTxt)}</span></div><div class="flash-num ltr">${esc(doc.number || '—')}</div>${holderLine}<div class="row bt" style="gap:.5rem"><span class="ty">${L('Valid till', 'ಮಾನ್ಯತೆ')}: ${esc(expStr)}</span><span class="flash-open">${L('Open →', 'ತೆರೆಯಿರಿ →')}</span></div></button>`;
+}
+function docSectionsHtml(docsObj, driver, vehicle) {
+  const all = Object.values(docsObj || {});
+  const isTuid = !!(driver && (!driver.owns || (!driver.uid && driver.tuid)));
+  if (!isTuid) {
+    return `<div class="flash-grid">${all.map(dc => docFlashcard(dc, driver.id)).join('')}</div>`;
+  }
+  const drvDocs = all.filter(x => x.holderType !== 'owner');
+  const ownDocs = all.filter(x => x.holderType === 'owner');
+  const ownerName = (vehicle && vehicle.ownerName) || (driver && driver.ownerName) || 'Vehicle Owner';
+  const ownerPhone = (vehicle && vehicle.ownerPhone) || (driver && driver.ownerPhone) || '';
+  return `<div class="st"><div class="st0"><h4 class="h3">${L("Driver's Documents", 'ಚಾಲಕರ ದಾಖಲೆಗಳು')}</h4><span class="ty">${L('Issued to Driver', 'ಚಾಲಕರ ಹೆಸರಿನಲ್ಲಿ')}: <b>${esc(nm(driver))}</b></span></div><div class="flash-grid">${drvDocs.map(dc => docFlashcard(dc, driver.id)).join('')}</div><div class="st0" style="margin-top:.5rem"><h4 class="h3">${L("Vehicle Owner's Documents", 'ವಾಹನ ಮಾಲೀಕರ ದಾಖಲೆಗಳು')}</h4><span class="ty">${L('Registered Owner', 'ನೋಂದಾಯಿತ ಮಾಲೀಕರು')}: <b>${esc(ownerName)}</b>${ownerPhone ? ' · ' + esc(ownerPhone) : ''}</span></div><div class="flash-grid">${ownDocs.map(dc => docFlashcard(dc, driver.id)).join('')}</div></div>`;
 }
 function docPreviewCard(doc, driver, plate, opts) {
   opts = opts || {}; const masked = !!opts.masked, canUpload = !!opts.canUpload;

@@ -22,6 +22,7 @@
   
     <text x="38" y="118" class="lbl">Commercial 3-Wheeler Policy Number</text>
     <text x="38" y="144" class="val-lg mono">INS-SMPL-6103</text>
+    <rect x="510" y="112" width="212" height="30" rx="4" fill="#FBF3E0" stroke="#D4A017"/><text x="616" y="131" text-anchor="middle" font-size="10.5" font-weight="800" fill="#7A4F01" letter-spacing="0.6">REGISTERED OWNER</text>
     <line x1="38" y1="164" x2="722" y2="164" stroke="#E5E3DC"/>
 
     <text x="38" y="198" class="lbl">Insurer Name</text>
@@ -30,8 +31,8 @@
     <text x="430" y="198" class="lbl">Policy Type</text>
     <text x="430" y="220" class="val">Passenger Carrying 3-Wheeler (Comprehensive)</text>
 
-    <text x="38" y="266" class="lbl">Insured Name</text>
-    <text x="38" y="288" class="val">Imran Pasha</text>
+    <text x="38" y="266" class="lbl">Insured Name (Registered Owner)</text>
+    <text x="38" y="288" class="val">Suresh Gowda</text>
 
     <text x="330" y="266" class="lbl">Vehicle Registration No.</text>
     <text x="330" y="288" class="val mono">KA-14-ZY-1111</text>

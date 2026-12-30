@@ -210,7 +210,10 @@ function buildDocuments(s, d, now, masked) {
     ['insurance', 'Insurance', v && v.docs && v.docs.ins, 'vehicle'],
     ['psv_badge', 'PSV Badge', d && d.docs && d.docs.badge, 'driver']
   ];
-  const isSeeded = !!(d && (d.sample || /^D-000[1-5]$/.test(d.id || '')));
+  const isSeeded = !!(d && (d.sample || /^D-000[1235]$/.test(d.id || '')));
+  const isTuid = !!(d && (!d.owns || (!d.uid && d.tuid)));
+  const ownerName = (v && v.ownerName) || (d && d.ownerName) || (d ? d.name : '');
+  const ownerPhone = (v && v.ownerPhone) || (d && d.ownerPhone) || '';
   const isImg = u => typeof u === 'string' && /^(data:image\/|\/assets\/)/.test(u);
   const out = {};
   map.forEach(([key, label, doc, who]) => {
@@ -218,8 +221,11 @@ function buildDocuments(s, d, now, masked) {
     const st = docState(doc, now);
     const uploadedImg = doc && isImg(doc.file) ? doc.file : null;
     const seedImg = doc && isImg(doc.imageUrl) ? doc.imageUrl : (isSeeded ? `/assets/drivers/${d.id}/${key}.svg` : null);
+    const holderType = isTuid && who === 'vehicle' ? 'owner' : 'driver';
+    const holderName = holderType === 'owner' ? (ownerName || 'Vehicle Owner') : (d ? d.name : '');
     out[key] = {
-      key, label, who,
+      key, label, who, holderType, holderName,
+      ownerPhone: holderType === 'owner' ? ownerPhone : null,
       coreKey: key === 'insurance' ? 'ins' : key === 'psv_badge' ? 'badge' : key,
       targetId: who === 'vehicle' ? (v ? v.id : null) : (d ? d.id : null),
       number: masked ? maskDocNo(rawNo) : rawNo,
@@ -238,7 +244,10 @@ function card(s, d, now) {
   const uidRatings = d.uid ? { avg: +(r.driver.toFixed(1)), count: r.n, badges: badgeSummary(s, d) } : null;
   const fullDocs = buildDocuments(s, d, now, true);
   const maskedPreview = { dl: fullDocs.dl, rc: fullDocs.rc };
-  return { id: d.id, name: d.name, kn: d.kn, photo: d.photo, look: d.look, gender: d.gender, smg: d.smg, idType: d.uid ? 'UID' : 'TUID', plate: v ? v.plate : '', model: v ? v.model : '', standId: d.standId, online: d.online, status: d.status, markAt: markAt(s, d, now), q: d.queued || 0,
+  const isTuid = !d.owns || (!d.uid && !!d.tuid);
+  const ownerName = isTuid ? ((v && v.ownerName) || d.ownerName || 'Vehicle Owner') : d.name;
+  const ownerPhone = isTuid ? ((v && v.ownerPhone) || d.ownerPhone || '') : '';
+  return { id: d.id, name: d.name, kn: d.kn, photo: d.photo, look: d.look, gender: d.gender, smg: d.smg, idType: d.uid ? 'UID' : 'TUID', isTuid, ownerName, ownerPhone, plate: v ? v.plate : '', model: v ? v.model : '', standId: d.standId, online: d.online, status: d.status, markAt: markAt(s, d, now), q: d.queued || 0,
     docs: docList(s, d, now).map(x => ({ k: x.k, who: x.who, st: x.st })), docPreviews: maskedPreview, docsOk: docsOk(s, d, now), night: !!p, permitSt: flags.permitSt, challans, flags, pendingRefund, milestones, uidRatings, gps: d.gps || null, r, why: whyNot(s, d, now), women: womenOk(s, d, now) };
 }
 /* what anyone sees after scanning a code: no phone, address or document numbers */

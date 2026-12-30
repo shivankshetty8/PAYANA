@@ -26,6 +26,7 @@
     <rect x="330" y="106" width="160" height="44" rx="4" fill="#F1EFEA" stroke="#D5D1C7"/>
     <text x="344" y="123" class="lbl">RC Number</text>
     <text x="344" y="142" font-size="13.5" font-weight="700" class="mono" fill="#1A1A1A">RC-SMPL-4101</text>
+    
 
     <line x1="38" y1="170" x2="722" y2="170" stroke="#E5E3DC"/>
 

@@ -152,9 +152,12 @@ function dlSvg(d, v, issueDate, dob, addr) {
 }
 
 function rcSvg(d, v, idx, issueDate) {
+  const isTuid = !d.owns;
+  const holder = v.ownerName || d.name;
   const fuel = /electric/i.test(v.model) ? 'ELECTRIC' : /LPG/i.test(v.model) ? 'PETROL / LPG' : 'CNG';
   const chassis = 'MD2A' + (140000 + idx * 7319) + 'SMG' + (10 + idx);
   const engine = 'KA14E' + (502100 + idx * 4127);
+  const ownerBadge = isTuid ? `<rect x="510" y="106" width="212" height="32" rx="4" fill="#FBF3E0" stroke="#D4A017"/><text x="616" y="126" text-anchor="middle" font-size="10.5" font-weight="800" fill="#7A4F01" letter-spacing="0.6">REGISTERED OWNER (TUID AUTO)</text>` : '';
   const body = `
     <text x="38" y="120" class="lbl">Registration Number</text>
     <text x="38" y="150" class="val-lg mono" fill="#1B2B44">${esc(v.plate)}</text>
@@ -162,11 +165,12 @@ function rcSvg(d, v, idx, issueDate) {
     <rect x="330" y="106" width="160" height="44" rx="4" fill="#F1EFEA" stroke="#D5D1C7"/>
     <text x="344" y="123" class="lbl">RC Number</text>
     <text x="344" y="142" font-size="13.5" font-weight="700" class="mono" fill="#1A1A1A">${esc(v.docs.rc.no)}</text>
+    ${ownerBadge}
 
     <line x1="38" y1="170" x2="722" y2="170" stroke="#E5E3DC"/>
 
-    <text x="38" y="200" class="lbl">Registered Owner Name</text>
-    <text x="38" y="221" class="val">${esc(d.name)}</text>
+    <text x="38" y="200" class="lbl">Registered Owner Name${isTuid ? ' · Owner' : ''}</text>
+    <text x="38" y="221" class="val">${esc(holder)}</text>
 
     <text x="330" y="200" class="lbl">Make / Model</text>
     <text x="330" y="221" class="val">${esc(v.model)}</text>
@@ -201,13 +205,15 @@ function rcSvg(d, v, idx, issueDate) {
 }
 
 function permitSvg(d, v, issueDate) {
+  const isTuid = !d.owns, holder = v.ownerName || d.name;
   const body = `
     <text x="38" y="118" class="lbl">Contract Carriage Permit Number</text>
     <text x="38" y="144" class="val-lg mono">${esc(v.docs.permit.no)}</text>
+    ${isTuid ? `<rect x="510" y="112" width="212" height="30" rx="4" fill="#FBF3E0" stroke="#D4A017"/><text x="616" y="131" text-anchor="middle" font-size="10.5" font-weight="800" fill="#7A4F01" letter-spacing="0.6">REGISTERED OWNER</text>` : ''}
     <line x1="38" y1="162" x2="722" y2="162" stroke="#E5E3DC"/>
 
-    <text x="38" y="194" class="lbl">Permit Holder</text>
-    <text x="38" y="216" class="val">${esc(d.name)}</text>
+    <text x="38" y="194" class="lbl">Permit Holder (Registered Owner)</text>
+    <text x="38" y="216" class="val">${esc(holder)}</text>
 
     <text x="330" y="194" class="lbl">Vehicle Registration No.</text>
     <text x="330" y="216" class="val mono">${esc(v.plate)}</text>
@@ -238,6 +244,7 @@ function permitSvg(d, v, issueDate) {
 }
 
 function fcSvg(d, v, idx, inspectDate) {
+  const isTuid = !d.owns, holder = v.ownerName || d.name;
   const expired = v.docs.fc.exp < Core.dateStr(Date.now());
   const accent = expired ? '#7A271A' : '#2C3E50';
   const statusTxt = expired ? 'EXPIRED — RENEWAL REQUIRED' : 'FIT FOR TRANSPORT SERVICE';
@@ -251,8 +258,8 @@ function fcSvg(d, v, idx, inspectDate) {
     <text x="38" y="198" class="lbl">Vehicle Number</text>
     <text x="38" y="220" class="val mono">${esc(v.plate)}</text>
 
-    <text x="270" y="198" class="lbl">Registered Owner</text>
-    <text x="270" y="220" class="val">${esc(d.name)}</text>
+    <text x="270" y="198" class="lbl">Registered Owner${isTuid ? ' · Owner' : ''}</text>
+    <text x="270" y="220" class="val">${esc(holder)}</text>
 
     <text x="530" y="198" class="lbl">Vehicle Model</text>
     <text x="530" y="220" class="val">${esc(v.model)}</text>
@@ -278,6 +285,7 @@ function fcSvg(d, v, idx, inspectDate) {
 }
 
 function pucSvg(d, v, idx, testDate) {
+  const isTuid = !d.owns, holder = v.ownerName || d.name;
   const co = (0.12 + (idx % 4) * 0.04).toFixed(2);
   const hc = 140 + idx * 18;
   const body = `
@@ -290,11 +298,11 @@ function pucSvg(d, v, idx, testDate) {
     <text x="38" y="196" class="lbl">Vehicle Number</text>
     <text x="38" y="218" class="val mono">${esc(v.plate)}</text>
 
-    <text x="270" y="196" class="lbl">Centre Code</text>
-    <text x="270" y="218" class="val mono">KA-14-ET-04</text>
+    <text x="270" y="196" class="lbl">Registered Owner</text>
+    <text x="270" y="218" class="val">${esc(holder)}</text>
 
-    <text x="480" y="196" class="lbl">Emission Norm</text>
-    <text x="480" y="218" class="val">BS-VI / CNG Auto</text>
+    <text x="520" y="196" class="lbl">Centre Code</text>
+    <text x="520" y="218" class="val mono">KA-14-ET-04${isTuid ? ' · OWNER' : ''}</text>
 
     <!-- Readings table -->
     <rect x="38" y="242" width="684" height="84" rx="4" fill="#F8F7F4" stroke="#D5D1C7"/>
@@ -327,11 +335,13 @@ function pucSvg(d, v, idx, testDate) {
 }
 
 function insuranceSvg(d, v, idx, issueDate) {
+  const isTuid = !d.owns, holder = v.ownerName || d.name;
   const insurers = ['United India Insurance Co.', 'New India Assurance Co.', 'Oriental Insurance Co.', 'National Insurance Co.', 'ICICI Lombard Commercial'];
   const insurer = insurers[idx % insurers.length];
   const body = `
     <text x="38" y="118" class="lbl">Commercial 3-Wheeler Policy Number</text>
     <text x="38" y="144" class="val-lg mono">${esc(v.docs.ins.no)}</text>
+    ${isTuid ? `<rect x="510" y="112" width="212" height="30" rx="4" fill="#FBF3E0" stroke="#D4A017"/><text x="616" y="131" text-anchor="middle" font-size="10.5" font-weight="800" fill="#7A4F01" letter-spacing="0.6">REGISTERED OWNER</text>` : ''}
     <line x1="38" y1="164" x2="722" y2="164" stroke="#E5E3DC"/>
 
     <text x="38" y="198" class="lbl">Insurer Name</text>
@@ -340,8 +350,8 @@ function insuranceSvg(d, v, idx, issueDate) {
     <text x="430" y="198" class="lbl">Policy Type</text>
     <text x="430" y="220" class="val">Passenger Carrying 3-Wheeler (Comprehensive)</text>
 
-    <text x="38" y="266" class="lbl">Insured Name</text>
-    <text x="38" y="288" class="val">${esc(d.name)}</text>
+    <text x="38" y="266" class="lbl">Insured Name (Registered Owner)</text>
+    <text x="38" y="288" class="val">${esc(holder)}</text>
 
     <text x="330" y="266" class="lbl">Vehicle Registration No.</text>
     <text x="330" y="288" class="val mono">${esc(v.plate)}</text>
@@ -414,6 +424,10 @@ const s = seed(now);
 const issueDate = Core.dateStr(now - 365 * Core.DAY);
 const inspectDate = Core.dateStr(now - 90 * Core.DAY);
 const testDate = Core.dateStr(now - 45 * Core.DAY);
+
+// Clean old D-0004 (Lakshmi R) assets if present
+const oldDir = path.join(OUT_ROOT, 'D-0004');
+if (fs.existsSync(oldDir)) fs.rmSync(oldDir, { recursive: true, force: true });
 
 let count = 0;
 s.drivers.forEach((d, idx) => {

@@ -22,15 +22,16 @@
   
     <text x="38" y="118" class="lbl">Commercial 3-Wheeler Policy Number</text>
     <text x="38" y="144" class="val-lg mono">INS-SMPL-6105</text>
+    
     <line x1="38" y1="164" x2="722" y2="164" stroke="#E5E3DC"/>
 
     <text x="38" y="198" class="lbl">Insurer Name</text>
-    <text x="38" y="220" class="val">ICICI Lombard Commercial</text>
+    <text x="38" y="220" class="val">National Insurance Co.</text>
 
     <text x="430" y="198" class="lbl">Policy Type</text>
     <text x="430" y="220" class="val">Passenger Carrying 3-Wheeler (Comprehensive)</text>
 
-    <text x="38" y="266" class="lbl">Insured Name</text>
+    <text x="38" y="266" class="lbl">Insured Name (Registered Owner)</text>
     <text x="38" y="288" class="val">Prakash Naik</text>
 
     <text x="330" y="266" class="lbl">Vehicle Registration No.</text>

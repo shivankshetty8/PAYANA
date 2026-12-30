@@ -26,11 +26,12 @@
     <rect x="330" y="106" width="160" height="44" rx="4" fill="#F1EFEA" stroke="#D5D1C7"/>
     <text x="344" y="123" class="lbl">RC Number</text>
     <text x="344" y="142" font-size="13.5" font-weight="700" class="mono" fill="#1A1A1A">RC-SMPL-4102</text>
+    <rect x="510" y="106" width="212" height="32" rx="4" fill="#FBF3E0" stroke="#D4A017"/><text x="616" y="126" text-anchor="middle" font-size="10.5" font-weight="800" fill="#7A4F01" letter-spacing="0.6">REGISTERED OWNER (TUID AUTO)</text>
 
     <line x1="38" y1="170" x2="722" y2="170" stroke="#E5E3DC"/>
 
-    <text x="38" y="200" class="lbl">Registered Owner Name</text>
-    <text x="38" y="221" class="val">Ravi Shankar</text>
+    <text x="38" y="200" class="lbl">Registered Owner Name · Owner</text>
+    <text x="38" y="221" class="val">Ramesh Shetty</text>
 
     <text x="330" y="200" class="lbl">Make / Model</text>
     <text x="330" y="221" class="val">Mahindra Treo (electric)</text>
