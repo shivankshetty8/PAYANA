@@ -908,8 +908,8 @@ async function api(req, res, url) {
     }) : [];
     const safePreviews = {};
     if (c && c.docPreviews) {
-      if (c.docPreviews.dl) safePreviews.dl = Object.assign({}, c.docPreviews.dl, { number: maskNo(c.docPreviews.dl.number), imageUrl: redactImg('dl', c.docPreviews.dl.imageUrl) });
-      if (c.docPreviews.rc) safePreviews.rc = Object.assign({}, c.docPreviews.rc, { number: maskNo(c.docPreviews.rc.number), imageUrl: redactImg('rc', c.docPreviews.rc.imageUrl) });
+      if (c.docPreviews.dl) safePreviews.dl = Object.assign({}, c.docPreviews.dl, { number: maskNo(c.docPreviews.dl.number), imageUrl: redactImg('dl', c.docPreviews.dl.imageUrl), ownerPhone: undefined });
+      if (c.docPreviews.rc) safePreviews.rc = Object.assign({}, c.docPreviews.rc, { number: maskNo(c.docPreviews.rc.number), imageUrl: redactImg('rc', c.docPreviews.rc.imageUrl), ownerPhone: undefined });
     }
     const hasPendingChallans = !!(c && c.challans && c.challans.count > 0);
     const safeCard = c ? {
