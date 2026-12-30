@@ -206,13 +206,18 @@ function buildDocuments(s, d, now, masked) {
     ['rc', 'RC Card', v && v.docs && v.docs.rc, 'vehicle'],
     ['permit', 'Auto Permit', v && v.docs && v.docs.permit, 'vehicle'],
     ['fc', 'Fitness Certificate', v && v.docs && v.docs.fc, 'vehicle'],
+    ['puc', 'PUC Certificate', v && v.docs && v.docs.puc, 'vehicle'],
     ['insurance', 'Insurance', v && v.docs && v.docs.ins, 'vehicle'],
     ['psv_badge', 'PSV Badge', d && d.docs && d.docs.badge, 'driver']
   ];
+  const isSeeded = !!(d && (d.sample || /^D-000[1-5]$/.test(d.id || '')));
+  const isImg = u => typeof u === 'string' && /^(data:image\/|\/assets\/)/.test(u);
   const out = {};
   map.forEach(([key, label, doc, who]) => {
     const rawNo = doc && doc.no ? doc.no : '';
     const st = docState(doc, now);
+    const uploadedImg = doc && isImg(doc.file) ? doc.file : null;
+    const seedImg = doc && isImg(doc.imageUrl) ? doc.imageUrl : (isSeeded ? `/assets/drivers/${d.id}/${key}.svg` : null);
     out[key] = {
       key, label, who,
       coreKey: key === 'insurance' ? 'ins' : key === 'psv_badge' ? 'badge' : key,
@@ -220,7 +225,8 @@ function buildDocuments(s, d, now, masked) {
       number: masked ? maskDocNo(rawNo) : rawNo,
       expiry: doc && doc.exp ? doc.exp : null,
       status: st,
-      imageUrl: doc && doc.file && /^data:image\//.test(doc.file) ? doc.file : null,
+      imageUrl: uploadedImg || seedImg,
+      isUploaded: !!uploadedImg,
       isPdf: !!(doc && doc.file && /^data:application\/pdf/.test(doc.file))
     };
   });

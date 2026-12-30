@@ -34,6 +34,25 @@ if (DEMO && !(S.passengers || []).some(p => p.phone === '5550020001')) {
   S.passengers = S.passengers || [];
   S.passengers.unshift({ id: 'P-0001', name: 'Ananya', kn: 'ಅನನ್ಯ', phone: '5550020001', women: true, at: Date.now() - 40 * Core.DAY, consentAt: Date.now() - 40 * Core.DAY, terms: Core.TERMS, train: true });
 }
+/* Wire generated official document SVGs & ID portraits onto seeded drivers (real uploads always override) */
+function attachSeededDocs(state) {
+  (state.drivers || []).forEach(d => {
+    if (!(d.sample || /^D-000[1-5]$/.test(d.id || ''))) return;
+    if (!d.photo) d.photo = `/assets/drivers/${d.id}/photo.svg`;
+    if (d.docs && d.docs.dl && !d.docs.dl.file) d.docs.dl.imageUrl = `/assets/drivers/${d.id}/dl.svg`;
+    if (d.docs && d.docs.badge && !d.docs.badge.file) d.docs.badge.imageUrl = `/assets/drivers/${d.id}/psv_badge.svg`;
+    const v = (state.vehicles || []).find(x => x.id === d.vehicleId);
+    if (v && v.docs) {
+      if (v.docs.rc && !v.docs.rc.file) v.docs.rc.imageUrl = `/assets/drivers/${d.id}/rc.svg`;
+      if (v.docs.permit && !v.docs.permit.file) v.docs.permit.imageUrl = `/assets/drivers/${d.id}/permit.svg`;
+      if (v.docs.fc && !v.docs.fc.file) v.docs.fc.imageUrl = `/assets/drivers/${d.id}/fc.svg`;
+      if (v.docs.puc && !v.docs.puc.file) v.docs.puc.imageUrl = `/assets/drivers/${d.id}/puc.svg`;
+      if (v.docs.ins && !v.docs.ins.file) v.docs.ins.imageUrl = `/assets/drivers/${d.id}/insurance.svg`;
+    }
+    d.documents = Core.buildDocuments(state, d, Date.now(), false);
+  });
+}
+attachSeededDocs(S);
 let timer = null, sbBusy = false, sbDirty = false;
 function syncSupabase(state, buf) {
   if (!supabase.configured) return;
@@ -364,7 +383,7 @@ async function api(req, res, url) {
   if (p === 'reset') { if (!DEMO) throw { key: 'forbidden', code: 403 }; limit('rst|' + ip, 5, 6e4); S = seed(Date.now()); sessions.clear(); save(); send(res, 200, {}); return tell(); }
   send(res, 404, { error: 'bad' });
 }
-const TYPE = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.webp': 'image/webp', '.png': 'image/png', '.woff2': 'font/woff2', '.json': 'application/json' };
+const TYPE = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.webp': 'image/webp', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.json': 'application/json' };
 http.createServer(async (req, res) => {
   res.setHeader('X-Content-Type-Options', 'nosniff'); res.setHeader('Referrer-Policy', 'no-referrer'); res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
@@ -379,7 +398,7 @@ http.createServer(async (req, res) => {
   if (supabase.configured) {
     supabase.loadState().then(buf => {
       if (buf) {
-        try { S = seed.trim(open(buf), Date.now()); write(); console.log('Loaded encrypted state from Supabase.'); return; } catch (e) { console.error('Supabase decrypt fallback to local:', e.message); }
+        try { S = seed.trim(open(buf), Date.now()); attachSeededDocs(S); write(); console.log('Loaded encrypted state from Supabase.'); return; } catch (e) { console.error('Supabase decrypt fallback to local:', e.message); }
       }
       syncSupabase(S, seal(S));
     }).catch(e => {

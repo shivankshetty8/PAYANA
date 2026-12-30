@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="470" viewBox="0 0 760 470">
+  <defs>
+    <style>
+      text { font-family: Inter, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif; }
+      .mono { font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; }
+      .lbl { font-size: 10.5px; font-weight: 700; fill: #5C5C5C; letter-spacing: 0.7px; text-transform: uppercase; }
+      .val { font-size: 14.5px; font-weight: 700; fill: #1A1A1A; }
+      .val-lg { font-size: 20px; font-weight: 800; fill: #1A1A1A; letter-spacing: 0.4px; }
+    </style>
+  </defs>
+  <rect width="760" height="470" rx="10" fill="#F8F7F4"/>
+  <rect x="14" y="14" width="732" height="442" rx="8" fill="#FFFFFF" stroke="#D5D1C7" stroke-width="1.5"/>
+  <rect x="14" y="14" width="732" height="68" rx="8" fill="#2A3F5F"/>
+  <rect x="14" y="64" width="732" height="18" fill="#2A3F5F"/>
+  <line x1="14" y1="82" x2="746" y2="82" stroke="#1A1A1A" stroke-opacity="0.12"/>
+  <text x="38" y="45" font-size="18" font-weight="800" fill="#FFFFFF" letter-spacing="0.4">MOTOR INSURANCE POLICY</text>
+  <text x="38" y="66" font-size="11.5" font-weight="500" fill="#E5E7EB" letter-spacing="0.5">Commercial Three-Wheeler Passenger Carrying Package Policy</text>
+  <rect x="616" y="28" width="106" height="36" rx="4" fill="#FFFFFF" fill-opacity="0.14" stroke="#FFFFFF" stroke-opacity="0.45"/>
+  <text x="669" y="44" text-anchor="middle" font-size="9.5" font-weight="700" fill="#FFFFFF" letter-spacing="0.8">RTO SHIVAMOGGA</text>
+  <text x="669" y="57" text-anchor="middle" font-size="11" font-weight="800" fill="#FFFFFF" letter-spacing="1">KA-14</text>
+  
+    <text x="38" y="118" class="lbl">Commercial 3-Wheeler Policy Number</text>
+    <text x="38" y="144" class="val-lg mono">INS-SMPL-6102</text>
+    <line x1="38" y1="164" x2="722" y2="164" stroke="#E5E3DC"/>
+
+    <text x="38" y="198" class="lbl">Insurer Name</text>
+    <text x="38" y="220" class="val">New India Assurance Co.</text>
+
+    <text x="430" y="198" class="lbl">Policy Type</text>
+    <text x="430" y="220" class="val">Passenger Carrying 3-Wheeler (Comprehensive)</text>
+
+    <text x="38" y="266" class="lbl">Insured Name</text>
+    <text x="38" y="288" class="val">Ravi Shankar</text>
+
+    <text x="330" y="266" class="lbl">Vehicle Registration No.</text>
+    <text x="330" y="288" class="val mono">KA-14-ZY-1074</text>
+
+    <text x="556" y="266" class="lbl">RTO Location</text>
+    <text x="556" y="288" class="val">Shivamogga (KA-14)</text>
+
+    <text x="38" y="332" class="lbl">Policy Start Date</text>
+    <text x="38" y="354" class="val mono">2025-12-30</text>
+
+    <text x="330" y="332" class="lbl">Policy Expiry Date</text>
+    <text x="330" y="354" class="val mono">2027-04-01</text>
+
+    <text x="556" y="332" class="lbl">Third-Party Cover</text>
+    <text x="556" y="354" class="val">Included (Unlimited)</text>
+
+    <rect x="38" y="390" width="2" height="34" fill="#1A1A1A"/><rect x="42" y="390" width="3" height="34" fill="#1A1A1A"/><rect x="48" y="390" width="4" height="34" fill="#1A1A1A"/><rect x="54" y="390" width="2" height="34" fill="#1A1A1A"/><rect x="58" y="390" width="4" height="34" fill="#1A1A1A"/><rect x="65" y="390" width="3" height="34" fill="#1A1A1A"/><rect x="71" y="390" width="3" height="34" fill="#1A1A1A"/><rect x="77" y="390" width="3" height="34" fill="#1A1A1A"/><rect x="82" y="390" width="4" height="34" fill="#1A1A1A"/><rect x="88" y="390" width="4" height="34" fill="#1A1A1A"/><rect x="95" y="390" width="4" height="34" fill="#1A1A1A"/><rect x="102" y="390" width="3" height="34" fill="#1A1A1A"/><rect x="107" y="390" width="4" height="34" fill="#1A1A1A"/><rect x="115" y="390" width="4" height="34" fill="#1A1A1A"/><rect x="121" y="390" width="2" height="34" fill="#1A1A1A"/><rect x="126" y="390" width="3" height="34" fill="#1A1A1A"/><rect x="133" y="390" width="3" height="34" fill="#1A1A1A"/><rect x="139" y="390" width="4" height="34" fill="#1A1A1A"/><rect x="147" y="390" width="3" height="34" fill="#1A1A1A"/><rect x="154" y="390" width="3" height="34" fill="#1A1A1A"/><rect x="160" y="390" width="4" height="34" fill="#1A1A1A"/><rect x="167" y="390" width="4" height="34" fill="#1A1A1A"/><rect x="175" y="390" width="2" height="34" fill="#1A1A1A"/><rect x="179" y="390" width="3" height="34" fill="#1A1A1A"/><rect x="184" y="390" width="3" height="34" fill="#1A1A1A"/><rect x="191" y="390" width="4" height="34" fill="#1A1A1A"/><rect x="198" y="390" width="3" height="34" fill="#1A1A1A"/><rect x="203" y="390" width="4" height="34" fill="#1A1A1A"/><rect x="210" y="390" width="3" height="34" fill="#1A1A1A"/><rect x="216" y="390" width="2" height="34" fill="#1A1A1A"/><rect x="221" y="390" width="4" height="34" fill="#1A1A1A"/><rect x="227" y="390" width="4" height="34" fill="#1A1A1A"/><rect x="233" y="390" width="3" height="34" fill="#1A1A1A"/><rect x="239" y="390" width="4" height="34" fill="#1A1A1A"/><rect x="247" y="390" width="3" height="34" fill="#1A1A1A"/><rect x="254" y="390" width="2" height="34" fill="#1A1A1A"/><rect x="258" y="390" width="4" height="34" fill="#1A1A1A"/><rect x="265" y="390" width="3" height="34" fill="#1A1A1A"/><rect x="271" y="390" width="4" height="34" fill="#1A1A1A"/><rect x="279" y="390" width="3" height="34" fill="#1A1A1A"/><rect x="284" y="390" width="4" height="34" fill="#1A1A1A"/><rect x="290" y="390" width="2" height="34" fill="#1A1A1A"/><rect x="296" y="390" width="3" height="34" fill="#1A1A1A"/><rect x="301" y="390" width="2" height="34" fill="#1A1A1A"/><rect x="307" y="390" width="4" height="34" fill="#1A1A1A"/><rect x="315" y="390" width="4" height="34" fill="#1A1A1A"/><rect x="321" y="390" width="3" height="34" fill="#1A1A1A"/><rect x="328" y="390" width="2" height="34" fill="#1A1A1A"/><rect x="333" y="390" width="4" height="34" fill="#1A1A1A"/><rect x="341" y="390" width="2" height="34" fill="#1A1A1A"/><rect x="345" y="390" width="4" height="34" fill="#1A1A1A"/><rect x="351" y="390" width="3" height="34" fill="#1A1A1A"/>
+    <g transform="translate(600,400) rotate(-11)" opacity="0.82">
+    <circle cx="0" cy="0" r="40" fill="none" stroke="#2A3F5F" stroke-width="2"/>
+    <circle cx="0" cy="0" r="35" fill="none" stroke="#2A3F5F" stroke-width="1" stroke-dasharray="3,2"/>
+    <text x="0" y="-12" text-anchor="middle" font-size="8.5" font-weight="700" fill="#2A3F5F" letter-spacing="0.6">POLICY ACTIVE</text>
+    <text x="0" y="2" text-anchor="middle" font-size="10.5" font-weight="800" fill="#2A3F5F" letter-spacing="0.8">KA-14</text>
+    <text x="0" y="16" text-anchor="middle" font-size="8" font-weight="700" fill="#2A3F5F" letter-spacing="0.5">INSURED</text>
+  </g>
+    <text x="38" y="446" font-size="9.5" fill="#6E6A61">Motor Vehicles Act, 1988 · Certificate of Commercial Motor Insurance</text>
+  
+</svg>

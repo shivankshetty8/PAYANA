@@ -96,6 +96,8 @@ label.fl{display:flex;flex-direction:column;gap:.375rem;font-size:.9375rem;font-
 .flash-open{font-size:.82rem;font-weight:700;color:var(--acc);white-space:nowrap}
 .doc-empty-frame{border:1.5px dashed #C7C3B8;background:var(--bg);border-radius:var(--r);padding:1.75rem 1.25rem;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:.4rem;color:var(--ink-2)}
 .doc-photo-box{display:flex;flex-direction:column;gap:.4rem;align-items:center}
+.doc-mask-wrap{position:relative;width:100%;overflow:hidden;border-radius:var(--rs)}
+.doc-mask-bar{position:absolute;left:24%;right:19%;top:57%;bottom:18%;background:rgba(26,26,26,.94);color:#F8F7F4;border-radius:4px;display:flex;align-items:center;justify-content:center;text-align:center;padding:.35rem .5rem;font-size:.72rem;font-weight:700;letter-spacing:.02em;line-height:1.25;pointer-events:none}
 .pcard-img{width:100%;max-height:24rem;object-fit:contain;border-radius:var(--rs);background:var(--bg);border:1px solid var(--line);cursor:zoom-in;transition:transform .2s ease}
 .pcard-img.zoomed{max-height:none;transform:scale(1.25);transform-origin:top center;cursor:zoom-out;margin-bottom:2rem}
 .doc-reader .kv{border:1px solid var(--line);border-radius:var(--r);background:var(--card)}

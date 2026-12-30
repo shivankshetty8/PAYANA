@@ -59,7 +59,7 @@ const LOGO = '<svg width="34" height="34" viewBox="0 0 40 40" aria-hidden="true"
 /* sample portrait, drawn from the driver's number, used until a real photo is added */
 function face(o, s) {
   s = s || 52;
-  if (o && o.photo && /^data:image\//.test(o.photo)) return `<img class="face" src="${esc(o.photo)}" width="${s}" height="${s}" alt="${esc((o.name || '').trim())}">`;
+  if (o && o.photo && /^(data:image\/|\/assets\/)/.test(o.photo)) return `<img class="face" src="${esc(o.photo)}" width="${s}" height="${s}" alt="${esc((o.name || '').trim())}">`;
   const rawName = (o && (o.name || o.kn || '')) || 'DR';
   const parts = String(rawName).trim().split(/\s+/).filter(Boolean);
   const init = (parts.length >= 2 ? parts[0][0] + parts[1][0] : rawName.slice(0, 2)).toUpperCase();
@@ -164,9 +164,9 @@ const Voice = {
 /* clean editorial document flashcard & full-screen document reader preview */
 function docFlashcard(doc, driverId) {
   if (!doc) return '';
-  const titles = { dl: 'Driving Licence', rc: 'Registration (RC)', permit: 'Auto Permit', fc: 'Fitness (FC)', insurance: 'Motor Insurance', psv_badge: 'PSV Driver Badge' };
+  const titles = { dl: 'Driving Licence', rc: 'Registration (RC)', permit: 'Auto Permit', fc: 'Fitness (FC)', puc: 'Pollution (PUC)', insurance: 'Motor Insurance', psv_badge: 'PSV Driver Badge' };
   const title = titles[doc.key] || doc.label || 'Document';
-  const hasPhoto = !!(doc.imageUrl && /^data:image\//.test(doc.imageUrl));
+  const hasPhoto = !!(doc.imageUrl && /^(data:image\/|\/assets\/)/.test(doc.imageUrl));
   const st = doc.status || 'missing';
   const pillCls = ['valid', 'soon', 'ok', 'active'].includes(st) ? (hasPhoto ? 'o' : 'w') : st === 'pending' ? 'w' : 'x';
   const pillTxt = !hasPhoto && ['valid', 'soon', 'ok', 'active'].includes(st) ? L('Photo Needed', 'ಫೋಟೋ ಬೇಕು') : tr('st', st);
@@ -176,8 +176,10 @@ function docFlashcard(doc, driverId) {
 function docPreviewCard(doc, driver, plate, opts) {
   opts = opts || {}; const masked = !!opts.masked, canUpload = !!opts.canUpload;
   if (!doc) return '';
-  if (doc.imageUrl && /^data:image\//.test(doc.imageUrl)) {
-    return `<div class="doc-photo-box"><img class="pcard-img" data-a="zoomDoc" src="${esc(doc.imageUrl)}" alt="${esc(doc.label)}"><span class="ty">${L('Tap photo to zoom in / out', 'ಜೂಮ್ ಮಾಡಲು ಫೋಟೋ ಒತ್ತಿ')}</span></div>`;
+  if (doc.imageUrl && /^(data:image\/|\/assets\/)/.test(doc.imageUrl)) {
+    const maskBar = masked && doc.key === 'dl' ? `<div class="doc-mask-bar" aria-hidden="true">${L('DOB & Residential Address Masked (DPDP Act)', 'ಜನ್ಮ ದಿನಾಂಕ ಮತ್ತು ವಿಳಾಸ ಮರೆಯಾಗಿದೆ (DPDP)')}</div>` : '';
+    const uploadCtrl = canUpload ? `<label class="btn s m" style="cursor:pointer;margin-top:.35rem">${ic('cam', 18)} ${L('Upload Real Photo (Replace)', 'ನೈಜ ಫೋಟೋ ಬದಲಿಸಿ')}<input type="file" accept="image/*" capture="environment" data-file="docQuick" data-k="${esc(doc.coreKey || doc.key)}" hidden></label>` : '';
+    return `<div class="doc-photo-box"><div class="doc-mask-wrap"><img class="pcard-img" data-a="zoomDoc" src="${esc(doc.imageUrl)}" alt="${esc(doc.label)}">${maskBar}</div><span class="ty">${L('Tap photo to zoom in / out', 'ಜೂಮ್ ಮಾಡಲು ಫೋಟೋ ಒತ್ತಿ')}</span>${uploadCtrl}</div>`;
   }
   const st = doc.status || 'missing';
   const uploadCtrl = canUpload ? `<label class="btn s m" style="cursor:pointer;margin-top:.5rem">${ic('cam', 18)} ${L('Upload Real Document Photo', 'ನೈಜ ದಾಖಲೆ ಫೋಟೋ ಅಪ್‌ಲೋಡ್')}<input type="file" accept="image/*" capture="environment" data-file="docQuick" data-k="${esc(doc.coreKey || doc.key)}" hidden></label>` : '';

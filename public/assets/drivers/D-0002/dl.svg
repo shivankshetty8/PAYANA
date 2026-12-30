@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="470" viewBox="0 0 760 470">
+  <defs>
+    <style>
+      text { font-family: Inter, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif; }
+      .mono { font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; }
+      .lbl { font-size: 10.5px; font-weight: 700; fill: #5C5C5C; letter-spacing: 0.7px; text-transform: uppercase; }
+      .val { font-size: 14.5px; font-weight: 700; fill: #1A1A1A; }
+      .val-lg { font-size: 20px; font-weight: 800; fill: #1A1A1A; letter-spacing: 0.4px; }
+    </style>
+  </defs>
+  <rect width="760" height="470" rx="10" fill="#F8F7F4"/>
+  <rect x="14" y="14" width="732" height="442" rx="8" fill="#FFFFFF" stroke="#D5D1C7" stroke-width="1.5"/>
+  <rect x="14" y="14" width="732" height="68" rx="8" fill="#1B2B44"/>
+  <rect x="14" y="64" width="732" height="18" fill="#1B2B44"/>
+  <line x1="14" y1="82" x2="746" y2="82" stroke="#1A1A1A" stroke-opacity="0.12"/>
+  <text x="38" y="45" font-size="18" font-weight="800" fill="#FFFFFF" letter-spacing="0.4">KARNATAKA DRIVING LICENCE</text>
+  <text x="38" y="66" font-size="11.5" font-weight="500" fill="#E5E7EB" letter-spacing="0.5">Transport Department · Government of Karnataka · Form 7 (Smart Card)</text>
+  <rect x="616" y="28" width="106" height="36" rx="4" fill="#FFFFFF" fill-opacity="0.14" stroke="#FFFFFF" stroke-opacity="0.45"/>
+  <text x="669" y="44" text-anchor="middle" font-size="9.5" font-weight="700" fill="#FFFFFF" letter-spacing="0.8">RTO SHIVAMOGGA</text>
+  <text x="669" y="57" text-anchor="middle" font-size="11" font-weight="800" fill="#FFFFFF" letter-spacing="1">KA-14</text>
+  
+    <!-- Smart chip -->
+    <rect x="38" y="104" width="60" height="44" rx="6" fill="#D8B65C" stroke="#9B7E32" stroke-width="1.2"/>
+    <line x1="38" y1="119" x2="98" y2="119" stroke="#9B7E32" stroke-width="1"/>
+    <line x1="38" y1="133" x2="98" y2="133" stroke="#9B7E32" stroke-width="1"/>
+    <line x1="60" y1="104" x2="60" y2="148" stroke="#9B7E32" stroke-width="1"/>
+    <line x1="78" y1="104" x2="78" y2="148" stroke="#9B7E32" stroke-width="1"/>
+
+    <!-- Monochrome ID portrait frame -->
+    <rect x="38" y="166" width="124" height="152" rx="4" fill="#E7E4DC" stroke="#BDB8AD" stroke-width="1.5"/>
+    <text x="100" y="250" text-anchor="middle" font-size="40" font-weight="700" fill="#2B2B2B" letter-spacing="1">RS</text>
+    <text x="100" y="302" text-anchor="middle" font-size="9.5" font-weight="700" fill="#5C5C5C" letter-spacing="0.8">RTO ID RECORD</text>
+
+    <!-- Primary fields -->
+    <text x="190" y="118" class="lbl">Driving Licence Number</text>
+    <text x="190" y="142" class="val-lg mono">DL-SMPL-2102</text>
+
+    <text x="190" y="178" class="lbl">Holder Name</text>
+    <text x="190" y="198" class="val">Ravi Shankar</text>
+
+    <text x="456" y="178" class="lbl">SMG / Authority</text>
+    <text x="456" y="198" class="val">SMG 2002 · Shivamogga</text>
+
+    <text x="190" y="232" class="lbl">Class of Vehicle (COV)</text>
+    <text x="190" y="252" class="val">3W-TR (Transport Auto)</text>
+
+    <text x="456" y="232" class="lbl">Issue Date</text>
+    <text x="456" y="252" class="val mono">2025-12-30</text>
+
+    <text x="190" y="286" class="lbl">Valid Till (Transport)</text>
+    <text x="190" y="306" class="val mono">2028-08-01</text>
+
+    <text x="456" y="286" class="lbl">Date of Birth</text>
+    <text x="456" y="306" class="val mono">23-09-1991</text>
+
+    <text x="190" y="340" class="lbl">Residential Address</text>
+    <text x="190" y="359" font-size="13" font-weight="600" fill="#3D3D3D">28, Gopala Extension, Near Park, Shivamogga 577205</text>
+
+    <!-- Signature & QR -->
+    <line x1="38" y1="406" x2="178" y2="406" stroke="#1A1A1A" stroke-width="1"/>
+    <text x="108" y="422" text-anchor="middle" font-size="10" font-weight="600" fill="#5C5C5C">Holder Signature (Ravi)</text>
+    <rect x="200" y="392" width="2" height="34" fill="#1A1A1A"/><rect x="204" y="392" width="4" height="34" fill="#1A1A1A"/><rect x="211" y="392" width="3" height="34" fill="#1A1A1A"/><rect x="218" y="392" width="3" height="34" fill="#1A1A1A"/><rect x="223" y="392" width="3" height="34" fill="#1A1A1A"/><rect x="228" y="392" width="4" height="34" fill="#1A1A1A"/><rect x="235" y="392" width="2" height="34" fill="#1A1A1A"/><rect x="239" y="392" width="3" height="34" fill="#1A1A1A"/><rect x="246" y="392" width="4" height="34" fill="#1A1A1A"/><rect x="252" y="392" width="3" height="34" fill="#1A1A1A"/><rect x="259" y="392" width="3" height="34" fill="#1A1A1A"/><rect x="265" y="392" width="2" height="34" fill="#1A1A1A"/><rect x="269" y="392" width="3" height="34" fill="#1A1A1A"/><rect x="276" y="392" width="2" height="34" fill="#1A1A1A"/><rect x="280" y="392" width="3" height="34" fill="#1A1A1A"/><rect x="285" y="392" width="3" height="34" fill="#1A1A1A"/><rect x="291" y="392" width="2" height="34" fill="#1A1A1A"/><rect x="295" y="392" width="4" height="34" fill="#1A1A1A"/><rect x="302" y="392" width="2" height="34" fill="#1A1A1A"/><rect x="307" y="392" width="3" height="34" fill="#1A1A1A"/><rect x="312" y="392" width="4" height="34" fill="#1A1A1A"/><rect x="319" y="392" width="3" height="34" fill="#1A1A1A"/><rect x="324" y="392" width="2" height="34" fill="#1A1A1A"/><rect x="328" y="392" width="2" height="34" fill="#1A1A1A"/><rect x="333" y="392" width="2" height="34" fill="#1A1A1A"/><rect x="338" y="392" width="3" height="34" fill="#1A1A1A"/><rect x="345" y="392" width="3" height="34" fill="#1A1A1A"/><rect x="351" y="392" width="2" height="34" fill="#1A1A1A"/><rect x="355" y="392" width="2" height="34" fill="#1A1A1A"/><rect x="360" y="392" width="3" height="34" fill="#1A1A1A"/><rect x="366" y="392" width="2" height="34" fill="#1A1A1A"/><rect x="372" y="392" width="2" height="34" fill="#1A1A1A"/><rect x="376" y="392" width="4" height="34" fill="#1A1A1A"/><rect x="384" y="392" width="3" height="34" fill="#1A1A1A"/><rect x="389" y="392" width="2" height="34" fill="#1A1A1A"/><rect x="394" y="392" width="4" height="34" fill="#1A1A1A"/><rect x="401" y="392" width="2" height="34" fill="#1A1A1A"/><rect x="407" y="392" width="2" height="34" fill="#1A1A1A"/><rect x="413" y="392" width="3" height="34" fill="#1A1A1A"/><rect x="419" y="392" width="4" height="34" fill="#1A1A1A"/><rect x="425" y="392" width="2" height="34" fill="#1A1A1A"/><rect x="430" y="392" width="4" height="34" fill="#1A1A1A"/><rect x="436" y="392" width="4" height="34" fill="#1A1A1A"/><rect x="444" y="392" width="3" height="34" fill="#1A1A1A"/><rect x="450" y="392" width="4" height="34" fill="#1A1A1A"/><rect x="456" y="392" width="3" height="34" fill="#1A1A1A"/><rect x="462" y="392" width="2" height="34" fill="#1A1A1A"/><rect x="468" y="392" width="4" height="34" fill="#1A1A1A"/><rect x="476" y="392" width="4" height="34" fill="#1A1A1A"/><rect x="484" y="392" width="3" height="34" fill="#1A1A1A"/>
+    <rect x="628" y="336" width="98" height="98" fill="#FFFFFF" stroke="#C7C3B8"/><rect x="632" y="340" width="10" height="10" fill="#1A1A1A"/><rect x="642" y="340" width="10" height="10" fill="#1A1A1A"/><rect x="652" y="340" width="10" height="10" fill="#1A1A1A"/><rect x="692" y="340" width="10" height="10" fill="#1A1A1A"/><rect x="702" y="340" width="10" height="10" fill="#1A1A1A"/><rect x="712" y="340" width="10" height="10" fill="#1A1A1A"/><rect x="632" y="350" width="10" height="10" fill="#1A1A1A"/><rect x="652" y="350" width="10" height="10" fill="#1A1A1A"/><rect x="692" y="350" width="10" height="10" fill="#1A1A1A"/><rect x="712" y="350" width="10" height="10" fill="#1A1A1A"/><rect x="632" y="360" width="10" height="10" fill="#1A1A1A"/><rect x="642" y="360" width="10" height="10" fill="#1A1A1A"/><rect x="652" y="360" width="10" height="10" fill="#1A1A1A"/><rect x="662" y="360" width="10" height="10" fill="#1A1A1A"/><rect x="672" y="360" width="10" height="10" fill="#1A1A1A"/><rect x="692" y="360" width="10" height="10" fill="#1A1A1A"/><rect x="702" y="360" width="10" height="10" fill="#1A1A1A"/><rect x="712" y="360" width="10" height="10" fill="#1A1A1A"/><rect x="632" y="370" width="10" height="10" fill="#1A1A1A"/><rect x="652" y="370" width="10" height="10" fill="#1A1A1A"/><rect x="662" y="370" width="10" height="10" fill="#1A1A1A"/><rect x="702" y="370" width="10" height="10" fill="#1A1A1A"/><rect x="712" y="370" width="10" height="10" fill="#1A1A1A"/><rect x="632" y="380" width="10" height="10" fill="#1A1A1A"/><rect x="642" y="380" width="10" height="10" fill="#1A1A1A"/><rect x="652" y="380" width="10" height="10" fill="#1A1A1A"/><rect x="672" y="380" width="10" height="10" fill="#1A1A1A"/><rect x="692" y="380" width="10" height="10" fill="#1A1A1A"/><rect x="712" y="380" width="10" height="10" fill="#1A1A1A"/><rect x="652" y="390" width="10" height="10" fill="#1A1A1A"/><rect x="702" y="390" width="10" height="10" fill="#1A1A1A"/><rect x="712" y="390" width="10" height="10" fill="#1A1A1A"/><rect x="632" y="400" width="10" height="10" fill="#1A1A1A"/><rect x="642" y="400" width="10" height="10" fill="#1A1A1A"/><rect x="652" y="400" width="10" height="10" fill="#1A1A1A"/><rect x="662" y="400" width="10" height="10" fill="#1A1A1A"/><rect x="672" y="400" width="10" height="10" fill="#1A1A1A"/><rect x="682" y="400" width="10" height="10" fill="#1A1A1A"/><rect x="712" y="400" width="10" height="10" fill="#1A1A1A"/><rect x="632" y="410" width="10" height="10" fill="#1A1A1A"/><rect x="652" y="410" width="10" height="10" fill="#1A1A1A"/><rect x="662" y="410" width="10" height="10" fill="#1A1A1A"/><rect x="682" y="410" width="10" height="10" fill="#1A1A1A"/><rect x="692" y="410" width="10" height="10" fill="#1A1A1A"/><rect x="632" y="420" width="10" height="10" fill="#1A1A1A"/><rect x="642" y="420" width="10" height="10" fill="#1A1A1A"/><rect x="652" y="420" width="10" height="10" fill="#1A1A1A"/><rect x="692" y="420" width="10" height="10" fill="#1A1A1A"/><rect x="712" y="420" width="10" height="10" fill="#1A1A1A"/>
+    <text x="38" y="446" font-size="9.5" fill="#6E6A61">Issued under Motor Vehicles Act, 1988 · Transport Department, Government of Karnataka</text>
+  
+</svg>

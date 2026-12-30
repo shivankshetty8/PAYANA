@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="470" viewBox="0 0 760 470">
+  <defs>
+    <style>
+      text { font-family: Inter, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif; }
+      .mono { font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; }
+      .lbl { font-size: 10.5px; font-weight: 700; fill: #5C5C5C; letter-spacing: 0.7px; text-transform: uppercase; }
+      .val { font-size: 14.5px; font-weight: 700; fill: #1A1A1A; }
+      .val-lg { font-size: 20px; font-weight: 800; fill: #1A1A1A; letter-spacing: 0.4px; }
+    </style>
+  </defs>
+  <rect width="760" height="470" rx="10" fill="#F8F7F4"/>
+  <rect x="14" y="14" width="732" height="442" rx="8" fill="#FFFFFF" stroke="#D5D1C7" stroke-width="1.5"/>
+  <rect x="14" y="14" width="732" height="68" rx="8" fill="#3B4252"/>
+  <rect x="14" y="64" width="732" height="18" fill="#3B4252"/>
+  <line x1="14" y1="82" x2="746" y2="82" stroke="#1A1A1A" stroke-opacity="0.12"/>
+  <text x="38" y="45" font-size="18" font-weight="800" fill="#FFFFFF" letter-spacing="0.4">CONTRACT CARRIAGE AUTO PERMIT</text>
+  <text x="38" y="66" font-size="11.5" font-weight="500" fill="#E5E7EB" letter-spacing="0.5">Regional Transport Authority · Shivamogga District · Karnataka</text>
+  <rect x="616" y="28" width="106" height="36" rx="4" fill="#FFFFFF" fill-opacity="0.14" stroke="#FFFFFF" stroke-opacity="0.45"/>
+  <text x="669" y="44" text-anchor="middle" font-size="9.5" font-weight="700" fill="#FFFFFF" letter-spacing="0.8">RTO SHIVAMOGGA</text>
+  <text x="669" y="57" text-anchor="middle" font-size="11" font-weight="800" fill="#FFFFFF" letter-spacing="1">KA-14</text>
+  
+    <text x="38" y="118" class="lbl">Contract Carriage Permit Number</text>
+    <text x="38" y="144" class="val-lg mono">CP-SMPL-7102</text>
+    <line x1="38" y1="162" x2="722" y2="162" stroke="#E5E3DC"/>
+
+    <text x="38" y="194" class="lbl">Permit Holder</text>
+    <text x="38" y="216" class="val">Ravi Shankar</text>
+
+    <text x="330" y="194" class="lbl">Vehicle Registration No.</text>
+    <text x="330" y="216" class="val mono">KA-14-ZY-1074</text>
+
+    <text x="556" y="194" class="lbl">Seating Capacity</text>
+    <text x="556" y="216" class="val">3 + 1 Driver</text>
+
+    <text x="38" y="262" class="lbl">Authorised Area of Operation</text>
+    <text x="38" y="284" class="val">Shivamogga City &amp; District (Within Approved Limits)</text>
+
+    <text x="38" y="328" class="lbl">Issued On</text>
+    <text x="38" y="350" class="val mono">2025-12-30</text>
+
+    <text x="270" y="328" class="lbl">Valid Till</text>
+    <text x="270" y="350" class="val mono">2028-03-04</text>
+
+    <text x="480" y="328" class="lbl">Fare Regulation</text>
+    <text x="480" y="350" class="val">Approved Meter Tariff</text>
+
+    <rect x="38" y="378" width="460" height="44" rx="4" fill="#F8F7F4" stroke="#E5E3DC"/>
+    <text x="52" y="397" font-size="11" font-weight="600" fill="#3D3D3D">Conditions: Meter must be used for all trips. Refuse-to-ply &amp; overcharging are</text>
+    <text x="52" y="413" font-size="11" font-weight="600" fill="#3D3D3D">punishable under Karnataka Motor Vehicles Rules.</text>
+
+    <g transform="translate(590,392) rotate(-11)" opacity="0.82">
+    <circle cx="0" cy="0" r="46" fill="none" stroke="#3B4252" stroke-width="2"/>
+    <circle cx="0" cy="0" r="41" fill="none" stroke="#3B4252" stroke-width="1" stroke-dasharray="3,2"/>
+    <text x="0" y="-12" text-anchor="middle" font-size="8.5" font-weight="700" fill="#3B4252" letter-spacing="0.6">PERMIT AUTH</text>
+    <text x="0" y="2" text-anchor="middle" font-size="10.5" font-weight="800" fill="#3B4252" letter-spacing="0.8">KA-14</text>
+    <text x="0" y="16" text-anchor="middle" font-size="8" font-weight="700" fill="#3B4252" letter-spacing="0.5">VALID</text>
+  </g>
+    <text x="38" y="446" font-size="9.5" fill="#6E6A61">Regional Transport Authority, Shivamogga · Contract Carriage Auto-Rickshaw Permit</text>
+  
+</svg>

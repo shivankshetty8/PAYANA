@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="470" viewBox="0 0 760 470">
+  <defs>
+    <style>
+      text { font-family: Inter, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif; }
+      .mono { font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; }
+      .lbl { font-size: 10.5px; font-weight: 700; fill: #5C5C5C; letter-spacing: 0.7px; text-transform: uppercase; }
+      .val { font-size: 14.5px; font-weight: 700; fill: #1A1A1A; }
+      .val-lg { font-size: 20px; font-weight: 800; fill: #1A1A1A; letter-spacing: 0.4px; }
+    </style>
+  </defs>
+  <rect width="760" height="470" rx="10" fill="#F8F7F4"/>
+  <rect x="14" y="14" width="732" height="442" rx="8" fill="#FFFFFF" stroke="#D5D1C7" stroke-width="1.5"/>
+  <rect x="14" y="14" width="732" height="68" rx="8" fill="#1B2B44"/>
+  <rect x="14" y="64" width="732" height="18" fill="#1B2B44"/>
+  <line x1="14" y1="82" x2="746" y2="82" stroke="#1A1A1A" stroke-opacity="0.12"/>
+  <text x="38" y="45" font-size="18" font-weight="800" fill="#FFFFFF" letter-spacing="0.4">PSV DRIVER BADGE</text>
+  <text x="38" y="66" font-size="11.5" font-weight="500" fill="#E5E7EB" letter-spacing="0.5">Karnataka Public Service Vehicle Driver Authorisation Card</text>
+  <rect x="616" y="28" width="106" height="36" rx="4" fill="#FFFFFF" fill-opacity="0.14" stroke="#FFFFFF" stroke-opacity="0.45"/>
+  <text x="669" y="44" text-anchor="middle" font-size="9.5" font-weight="700" fill="#FFFFFF" letter-spacing="0.8">RTO SHIVAMOGGA</text>
+  <text x="669" y="57" text-anchor="middle" font-size="11" font-weight="800" fill="#FFFFFF" letter-spacing="1">KA-14</text>
+  
+    <rect x="38" y="108" width="128" height="156" rx="4" fill="#E7E4DC" stroke="#BDB8AD" stroke-width="1.5"/>
+    <text x="102" y="196" text-anchor="middle" font-size="42" font-weight="700" fill="#2B2B2B">IP</text>
+    <text x="102" y="248" text-anchor="middle" font-size="9.5" font-weight="700" fill="#5C5C5C" letter-spacing="0.8">BADGE HOLDER</text>
+
+    <text x="196" y="128" class="lbl">Public Service Vehicle Badge No.</text>
+    <text x="196" y="156" class="val-lg mono">BDG-SMPL-3103</text>
+
+    <text x="196" y="198" class="lbl">Driver Name</text>
+    <text x="196" y="220" class="val">Imran Pasha</text>
+
+    <text x="470" y="198" class="lbl">SMG Number</text>
+    <text x="470" y="220" class="val mono">SMG 2003</text>
+
+    <text x="196" y="262" class="lbl">Authorised Vehicle</text>
+    <text x="196" y="284" class="val">Auto-Rickshaw (3W-TR)</text>
+
+    <text x="470" y="262" class="lbl">Issue Date</text>
+    <text x="470" y="284" class="val mono">2025-12-30</text>
+
+    <text x="196" y="324" class="lbl">Valid Till</text>
+    <text x="196" y="346" class="val mono">2027-11-22</text>
+
+    <text x="470" y="324" class="lbl">Issuing Authority</text>
+    <text x="470" y="346" class="val">RTO Shivamogga (KA-14)</text>
+
+    <g transform="translate(606,392) rotate(-11)" opacity="0.82">
+    <circle cx="0" cy="0" r="42" fill="none" stroke="#1B2B44" stroke-width="2"/>
+    <circle cx="0" cy="0" r="37" fill="none" stroke="#1B2B44" stroke-width="1" stroke-dasharray="3,2"/>
+    <text x="0" y="-12" text-anchor="middle" font-size="8.5" font-weight="700" fill="#1B2B44" letter-spacing="0.6">PSV BADGE</text>
+    <text x="0" y="2" text-anchor="middle" font-size="10.5" font-weight="800" fill="#1B2B44" letter-spacing="0.8">KA-14</text>
+    <text x="0" y="16" text-anchor="middle" font-size="8" font-weight="700" fill="#1B2B44" letter-spacing="0.5">KA-14</text>
+  </g>
+    <rect x="38" y="390" width="2" height="34" fill="#1A1A1A"/><rect x="44" y="390" width="2" height="34" fill="#1A1A1A"/><rect x="50" y="390" width="3" height="34" fill="#1A1A1A"/><rect x="55" y="390" width="4" height="34" fill="#1A1A1A"/><rect x="63" y="390" width="3" height="34" fill="#1A1A1A"/><rect x="70" y="390" width="4" height="34" fill="#1A1A1A"/><rect x="76" y="390" width="3" height="34" fill="#1A1A1A"/><rect x="83" y="390" width="4" height="34" fill="#1A1A1A"/><rect x="91" y="390" width="2" height="34" fill="#1A1A1A"/><rect x="95" y="390" width="4" height="34" fill="#1A1A1A"/><rect x="101" y="390" width="2" height="34" fill="#1A1A1A"/><rect x="105" y="390" width="4" height="34" fill="#1A1A1A"/><rect x="112" y="390" width="2" height="34" fill="#1A1A1A"/><rect x="116" y="390" width="3" height="34" fill="#1A1A1A"/><rect x="122" y="390" width="4" height="34" fill="#1A1A1A"/><rect x="129" y="390" width="2" height="34" fill="#1A1A1A"/><rect x="134" y="390" width="2" height="34" fill="#1A1A1A"/><rect x="140" y="390" width="4" height="34" fill="#1A1A1A"/><rect x="147" y="390" width="2" height="34" fill="#1A1A1A"/><rect x="153" y="390" width="3" height="34" fill="#1A1A1A"/><rect x="159" y="390" width="4" height="34" fill="#1A1A1A"/><rect x="165" y="390" width="3" height="34" fill="#1A1A1A"/><rect x="172" y="390" width="4" height="34" fill="#1A1A1A"/><rect x="178" y="390" width="2" height="34" fill="#1A1A1A"/><rect x="182" y="390" width="4" height="34" fill="#1A1A1A"/><rect x="190" y="390" width="2" height="34" fill="#1A1A1A"/><rect x="195" y="390" width="4" height="34" fill="#1A1A1A"/><rect x="203" y="390" width="3" height="34" fill="#1A1A1A"/><rect x="208" y="390" width="3" height="34" fill="#1A1A1A"/><rect x="214" y="390" width="4" height="34" fill="#1A1A1A"/><rect x="222" y="390" width="3" height="34" fill="#1A1A1A"/><rect x="227" y="390" width="4" height="34" fill="#1A1A1A"/><rect x="233" y="390" width="2" height="34" fill="#1A1A1A"/><rect x="239" y="390" width="4" height="34" fill="#1A1A1A"/><rect x="246" y="390" width="2" height="34" fill="#1A1A1A"/><rect x="252" y="390" width="4" height="34" fill="#1A1A1A"/><rect x="260" y="390" width="4" height="34" fill="#1A1A1A"/><rect x="266" y="390" width="4" height="34" fill="#1A1A1A"/><rect x="272" y="390" width="3" height="34" fill="#1A1A1A"/><rect x="279" y="390" width="4" height="34" fill="#1A1A1A"/><rect x="287" y="390" width="2" height="34" fill="#1A1A1A"/><rect x="291" y="390" width="3" height="34" fill="#1A1A1A"/><rect x="298" y="390" width="3" height="34" fill="#1A1A1A"/><rect x="304" y="390" width="2" height="34" fill="#1A1A1A"/><rect x="310" y="390" width="3" height="34" fill="#1A1A1A"/><rect x="316" y="390" width="4" height="34" fill="#1A1A1A"/><rect x="324" y="390" width="2" height="34" fill="#1A1A1A"/><rect x="330" y="390" width="4" height="34" fill="#1A1A1A"/><rect x="336" y="390" width="4" height="34" fill="#1A1A1A"/><rect x="343" y="390" width="4" height="34" fill="#1A1A1A"/><rect x="350" y="390" width="3" height="34" fill="#1A1A1A"/><rect x="355" y="390" width="3" height="34" fill="#1A1A1A"/>
+    <text x="38" y="446" font-size="9.5" fill="#6E6A61">Authorisation to drive a Public Service Vehicle in Karnataka · Rule 14 KMV Rules</text>
+  
+</svg>

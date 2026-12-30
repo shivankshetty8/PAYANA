@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="470" viewBox="0 0 760 470">
+  <defs>
+    <style>
+      text { font-family: Inter, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif; }
+      .mono { font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; }
+      .lbl { font-size: 10.5px; font-weight: 700; fill: #5C5C5C; letter-spacing: 0.7px; text-transform: uppercase; }
+      .val { font-size: 14.5px; font-weight: 700; fill: #1A1A1A; }
+      .val-lg { font-size: 20px; font-weight: 800; fill: #1A1A1A; letter-spacing: 0.4px; }
+    </style>
+  </defs>
+  <rect width="760" height="470" rx="10" fill="#F8F7F4"/>
+  <rect x="14" y="14" width="732" height="442" rx="8" fill="#FFFFFF" stroke="#D5D1C7" stroke-width="1.5"/>
+  <rect x="14" y="14" width="732" height="68" rx="8" fill="#2C3E50"/>
+  <rect x="14" y="64" width="732" height="18" fill="#2C3E50"/>
+  <line x1="14" y1="82" x2="746" y2="82" stroke="#1A1A1A" stroke-opacity="0.12"/>
+  <text x="38" y="45" font-size="18" font-weight="800" fill="#FFFFFF" letter-spacing="0.4">FITNESS CERTIFICATE (FC)</text>
+  <text x="38" y="66" font-size="11.5" font-weight="500" fill="#E5E7EB" letter-spacing="0.5">Form 38 · Karnataka Motor Vehicles Inspection Certificate</text>
+  <rect x="616" y="28" width="106" height="36" rx="4" fill="#FFFFFF" fill-opacity="0.14" stroke="#FFFFFF" stroke-opacity="0.45"/>
+  <text x="669" y="44" text-anchor="middle" font-size="9.5" font-weight="700" fill="#FFFFFF" letter-spacing="0.8">RTO SHIVAMOGGA</text>
+  <text x="669" y="57" text-anchor="middle" font-size="11" font-weight="800" fill="#FFFFFF" letter-spacing="1">KA-14</text>
+  
+    <text x="38" y="118" class="lbl">Fitness Certificate Number (Form 38)</text>
+    <text x="38" y="144" class="val-lg mono">FC-SMPL-5101</text>
+    <rect x="470" y="112" width="252" height="34" rx="4" fill="#EAF3EE" stroke="#0F5F42"/>
+    <text x="596" y="133" text-anchor="middle" font-size="11.5" font-weight="800" fill="#0F5F42" letter-spacing="0.5">FIT FOR TRANSPORT SERVICE</text>
+    <line x1="38" y1="164" x2="722" y2="164" stroke="#E5E3DC"/>
+
+    <text x="38" y="198" class="lbl">Vehicle Number</text>
+    <text x="38" y="220" class="val mono">KA-14-ZY-1037</text>
+
+    <text x="270" y="198" class="lbl">Registered Owner</text>
+    <text x="270" y="220" class="val">Manjunath H</text>
+
+    <text x="530" y="198" class="lbl">Vehicle Model</text>
+    <text x="530" y="220" class="val">Bajaj RE CNG</text>
+
+    <text x="38" y="266" class="lbl">Inspection Centre</text>
+    <text x="38" y="288" class="val">RTO Inspection Track, Shivamogga (KA-14)</text>
+
+    <text x="38" y="330" class="lbl">Inspection Date</text>
+    <text x="38" y="352" class="val mono">2026-10-01</text>
+
+    <text x="270" y="330" class="lbl">Certificate Valid Till</text>
+    <text x="270" y="352" class="val mono" fill="#1A1A1A">2027-04-12</text>
+
+    <text x="530" y="330" class="lbl">Inspector ID</text>
+    <text x="530" y="352" class="val mono">MV-INSP-KA14-01</text>
+
+    <line x1="500" y1="412" x2="700" y2="412" stroke="#1A1A1A" stroke-width="1"/>
+    <text x="600" y="427" text-anchor="middle" font-size="10" font-weight="600" fill="#5C5C5C">Motor Vehicles Inspector Signature</text>
+    <g transform="translate(390,396) rotate(-11)" opacity="0.82">
+    <circle cx="0" cy="0" r="40" fill="none" stroke="#0F5F42" stroke-width="2"/>
+    <circle cx="0" cy="0" r="35" fill="none" stroke="#0F5F42" stroke-width="1" stroke-dasharray="3,2"/>
+    <text x="0" y="-12" text-anchor="middle" font-size="8.5" font-weight="700" fill="#0F5F42" letter-spacing="0.6">FORM 38 FC</text>
+    <text x="0" y="2" text-anchor="middle" font-size="10.5" font-weight="800" fill="#0F5F42" letter-spacing="0.8">KA-14</text>
+    <text x="0" y="16" text-anchor="middle" font-size="8" font-weight="700" fill="#0F5F42" letter-spacing="0.5">PASSED</text>
+  </g>
+    <text x="38" y="446" font-size="9.5" fill="#6E6A61">Certified under Rule 62 of Central Motor Vehicles Rules, 1989</text>
+  
+</svg>
