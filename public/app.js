@@ -250,19 +250,48 @@ async function pollRidesNow() {
     return;
   }
   const lt = Store.actor.role === 'passenger' && liveTrip();
-  if (lt && lt.status === 'requested') {
+  if (lt && ['requested', 'awaiting_rider_consent'].includes(lt.status)) {
     ridePollBusy = true;
     try {
       const r = await fetch(`/api/rides/${encodeURIComponent(lt.id)}?t=${Date.now()}`, { cache: 'no-store', headers: auth });
       if (r.ok) {
         const j = await r.json();
-        if (j.status && j.status !== 'requested') { await Store.pull(); Store.tell(); }
+        const changed = (j.status && j.status !== lt.status)
+          || (j.targetDriverId && j.targetDriverId !== lt.targetDriverId)
+          || (j.requestedAt && Number(j.requestedAt) !== Number(lt.requestedAt))
+          || ((j.awaitingConsentDriver && j.awaitingConsentDriver.id) !== (lt.awaitingConsentDriver && lt.awaitingConsentDriver.id));
+        if (changed) { await Store.pull(); Store.tell(); }
       }
     } catch (e) { }
     ridePollBusy = false;
   }
 }
 setInterval(pollRidesNow, 2000);
+setInterval(() => {
+  const el = $('#waitTimer');
+  if (!el) return;
+  const reqAt = Number(el.dataset.req || 0);
+  if (!reqAt) return;
+  const rem = Math.max(0, Math.ceil((reqAt + 105000 - Date.now()) / 1000));
+  el.textContent = String(Math.floor(rem / 60)).padStart(2, '0') + ':' + String(rem % 60).padStart(2, '0');
+}, 1000);
+A.consentDriver = async el => {
+  const id = el.dataset.v;
+  try {
+    const r = await fetch(`/api/rides/${encodeURIComponent(id)}/consent-driver`, { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, Store.token ? { Authorization: 'Bearer ' + Store.token } : {}), body: '{}' });
+    if (!r.ok) { const j = await r.json().catch(() => ({})); return toast(errText({ key: j.error || 'bad' }), 1); }
+    await Store.pull(); Store.tell();
+    toast(L('Request sent to the selected driver.', 'ಆಯ್ದ ಚಾಲಕರಿಗೆ ವಿನಂತಿ ಕಳುಹಿಸಲಾಗಿದೆ.'));
+  } catch (e) { toast(errText({ key: 'net' }), 1); }
+};
+A.skipDriver = async el => {
+  const id = el.dataset.v;
+  try {
+    const r = await fetch(`/api/rides/${encodeURIComponent(id)}/skip-driver`, { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, Store.token ? { Authorization: 'Bearer ' + Store.token } : {}), body: '{}' });
+    if (!r.ok) { const j = await r.json().catch(() => ({})); return toast(errText({ key: j.error || 'bad' }), 1); }
+    await Store.pull(); Store.tell();
+  } catch (e) { toast(errText({ key: 'net' }), 1); }
+};
 A.incAccept = async el => {
   const id = el.dataset.v;
   try {

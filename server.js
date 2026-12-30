@@ -774,11 +774,12 @@ async function api(req, res, url) {
   }
   if (p === 'rides/incoming' && req.method === 'GET') {
     const a = who(req); if (a.role !== 'driver') throw { key: 'forbidden', code: 403 };
-    const rides = (S.trips || []).filter(t => t.status === 'requested' && !(t.declinedBy || []).includes(a.id) && (!t.targetDriverId || t.targetDriverId === a.id)).map(t => {
+    const rides = (S.trips || []).filter(t => t.status === 'requested' && !(t.declinedBy || []).includes(a.id) && !(t.triedDriverIds || []).includes(a.id) && (!t.targetDriverId || t.targetDriverId === a.id)).map(t => {
       const pa = (S.passengers || []).find(x => x.id === t.passengerId);
       const st = (S.stands || []).find(s => s.id === t.standId);
       return {
         id: t.id, status: t.status, isDirect: t.targetDriverId === a.id, createdAt: t.createdAt || new Date(t.at || Date.now()).toISOString(),
+        requestedAt: t.requestedAt || t.at || Date.now(),
         pickup: t.fromName === 'home' ? 'Pinned Pickup' : (st ? st.en : t.fromName),
         drop: t.toName || 'Destination',
         distanceKm: t.fare ? t.fare.km : 0,
@@ -797,22 +798,58 @@ async function api(req, res, url) {
     if (!t) return send(res, 404, { error: 'bad' });
     if (a.role === 'passenger' && t.passengerId !== a.id) throw { key: 'forbidden', code: 403 };
     if (a.role === 'driver' && t.driverId !== a.id && t.status !== 'requested') throw { key: 'forbidden', code: 403 };
+    if (checkRideTimeout(t, Date.now())) { write(); tell(); }
     const dr = (S.drivers || []).find(d => d.id === t.driverId);
     const out = Object.assign({}, t, {
       otp: a.role === 'driver' ? undefined : t.otp,
       startPin: a.role === 'driver' ? undefined : t.otp,
+      waitTimeoutMs: WAIT_TIMEOUT_MS,
       driverPhone: dr && ['accepted', 'arriving', 'arrived', 'riding'].includes(t.status) ? dr.phone : null,
       card: dr ? Core.card(S, dr, Date.now()) : null
     });
     return send(res, 200, out);
   }
-  const rideActM = /^rides\/([^/]+)\/(accept|decline|start|complete)$/.exec(p);
+  const rideActM = /^rides\/([^/]+)\/(accept|decline|start|complete|consent-driver|skip-driver)$/.exec(p);
   if (rideActM && req.method === 'POST') {
-    const a = who(req); if (a.role !== 'driver') throw { key: 'forbidden', code: 403 };
+    const a = who(req);
     const id = decodeURIComponent(rideActM[1]), actName = rideActM[2];
     const bRide = await body(req);
     const t = (S.trips || []).find(x => x.id === id);
     if (!t) return send(res, 404, { error: 'bad' });
+    if (actName === 'consent-driver' || actName === 'skip-driver') {
+      if (a.role !== 'passenger' || t.passengerId !== a.id) throw { key: 'forbidden', code: 403 };
+      if (t.status !== 'awaiting_rider_consent') return send(res, 409, { error: 'bad', status: t.status });
+      const now = Date.now();
+      if (actName === 'consent-driver') {
+        const cand = t.awaitingConsentDriver;
+        if (!cand || !cand.id) return send(res, 400, { error: 'bad' });
+        const d = (S.drivers || []).find(x => x.id === cand.id);
+        const v = d && (S.vehicles || []).find(x => x.id === d.vehicleId);
+        t.targetDriverId = cand.id;
+        t.driverId = cand.id;
+        t.vehicleId = v ? v.id : t.vehicleId;
+        t.driverName = cand.name;
+        t.driverPlate = cand.plate;
+        t.driverPhoto = cand.photoUrl;
+        if (d) t.expect = { code: Core.idCode(d), auto: v ? v.code : '', plate: cand.plate, name: d.name, smg: d.smg || '' };
+        t.status = 'requested';
+        t.awaitingConsentDriver = null;
+        t.requestedAt = now;
+        t.riderConsentedFallback = true;
+        t.log = Array.isArray(t.log) ? t.log : [];
+        t.log.push({ at: now, st: 'requested', why: 'rider_consent_fallback', to: cand.id });
+      } else {
+        t.triedDriverIds = Array.isArray(t.triedDriverIds) ? t.triedDriverIds : [];
+        if (t.awaitingConsentDriver && t.awaitingConsentDriver.id && !t.triedDriverIds.includes(t.awaitingConsentDriver.id)) {
+          t.triedDriverIds.push(t.awaitingConsentDriver.id);
+        }
+        t.awaitingConsentDriver = null;
+        evaluateRideFallback(t, now);
+      }
+      write(); tell();
+      return send(res, 200, { ok: true, id: t.id, status: t.status, targetDriverId: t.targetDriverId, awaitingConsentDriver: t.awaitingConsentDriver, requestedAt: t.requestedAt });
+    }
+    if (a.role !== 'driver') throw { key: 'forbidden', code: 403 };
     if (actName === 'accept') {
       if (t.status !== 'requested') return send(res, 409, { error: 'autoGone', status: t.status });
       const d = (S.drivers || []).find(x => x.id === a.id);
@@ -836,8 +873,11 @@ async function api(req, res, url) {
     if (actName === 'decline') {
       t.declinedBy = Array.isArray(t.declinedBy) ? t.declinedBy : [];
       if (!t.declinedBy.includes(a.id)) t.declinedBy.push(a.id);
+      t.triedDriverIds = Array.isArray(t.triedDriverIds) ? t.triedDriverIds : [];
+      if (!t.triedDriverIds.includes(a.id)) t.triedDriverIds.push(a.id);
+      if (t.targetDriverId === a.id && t.status === 'requested') evaluateRideFallback(t, Date.now());
       write(); tell();
-      return send(res, 200, { ok: true, id: t.id, declinedBy: t.declinedBy });
+      return send(res, 200, { ok: true, id: t.id, status: t.status, declinedBy: t.declinedBy });
     }
     const doMap = { start: 'start', complete: 'end' };
     const next = structuredClone(S);
@@ -961,6 +1001,9 @@ async function api(req, res, url) {
       if (trk) {
         if (payload.targetDriverId) trk.targetDriverId = String(payload.targetDriverId);
         if (!Array.isArray(trk.declinedBy)) trk.declinedBy = [];
+        if (!Array.isArray(trk.triedDriverIds)) trk.triedDriverIds = [];
+        if (trk.awaitingConsentDriver === undefined) trk.awaitingConsentDriver = null;
+        if (!trk.requestedAt) trk.requestedAt = srvNow;
         if (!trk.createdAt) trk.createdAt = new Date(srvNow).toISOString();
       }
       if (trk && trk.fare && !(next.demo && next.demo.clock)) {
@@ -1008,6 +1051,88 @@ async function api(req, res, url) {
   if (p === 'reset') { if (!DEMO) throw { key: 'forbidden', code: 403 }; limit('rst|' + ip, 5, 6e4); S = seed(Date.now()); sessions.clear(); save(); send(res, 200, {}); return tell(); }
   send(res, 404, { error: 'bad' });
 }
+const WAIT_TIMEOUT_MS = 105000;
+function ptDistKm(a, b) {
+  if (!Array.isArray(a) || !Array.isArray(b) || !isFinite(a[0]) || !isFinite(a[1]) || !isFinite(b[0]) || !isFinite(b[1])) return 999;
+  const R = 6371, dLat = (b[0] - a[0]) * Math.PI / 180, dLon = (b[1] - a[1]) * Math.PI / 180;
+  const s = Math.sin(dLat / 2) ** 2 + Math.cos(a[0] * Math.PI / 180) * Math.cos(b[0] * Math.PI / 180) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.atan2(Math.sqrt(s), Math.sqrt(1 - s));
+}
+function driverSafetyStats(s, d, pickupPt) {
+  const v = (s.vehicles || []).find(x => x.id === d.vehicleId);
+  const ch = (s.challans || []).filter(c => c.driverId === d.id && c.status === 'unpaid');
+  const cs = (s.cases || []).filter(c => c.driverId === d.id && c.kind !== 'sos');
+  const inc = cs.filter(c => /accident|scrape|fender|obstruct|unsafe/i.test((c.incidentType || '') + ' ' + c.kind));
+  const strikes = Math.min(3, (s.challans || []).filter(c => c.driverId === d.id).length + cs.filter(c => c.finding === 'upheld' || ['Challan Issued', 'Warning Sent'].includes(c.settlementOutcome)).length);
+  const st = (s.stands || []).find(x => x.id === d.standId);
+  const dPt = d.gps && isFinite(d.gps.lat) && isFinite(d.gps.lon) ? [d.gps.lat, d.gps.lon] : (st ? [st.lat, st.lon] : null);
+  const pendingChallansCount = ch.length, disputesCount = cs.length, incidentsCount = inc.length;
+  return {
+    id: d.id, name: d.name, kn: d.kn, smg: d.smg || '', plate: v ? v.plate : '-',
+    photoUrl: d.photo || d.photoUrl || null, uidType: d.uid ? 'UID' : 'TUID',
+    pendingChallansCount, disputesCount, incidentsCount, offenceStrikes: strikes,
+    totalRisk: pendingChallansCount + disputesCount + incidentsCount,
+    distKm: pickupPt ? ptDistKm(dPt, pickupPt) : 0,
+    isFlagged: pendingChallansCount > 1 || disputesCount > 1 || incidentsCount > 1
+  };
+}
+function rankAvailableDrivers(s, excludeDriverIds = [], pickupPt = null) {
+  const excl = new Set((excludeDriverIds || []).filter(Boolean));
+  return (s.drivers || [])
+    .filter(d => d.status === 'approved' && !d.suspended && !excl.has(d.id))
+    .map(d => driverSafetyStats(s, d, pickupPt))
+    .sort((a, b) => (a.totalRisk - b.totalRisk) || (a.offenceStrikes - b.offenceStrikes) || (a.distKm - b.distKm));
+}
+function evaluateRideFallback(t, now = Date.now()) {
+  t.triedDriverIds = Array.isArray(t.triedDriverIds) ? t.triedDriverIds : [];
+  const curDrv = t.targetDriverId || t.driverId;
+  if (curDrv && !t.triedDriverIds.includes(curDrv)) t.triedDriverIds.push(curDrv);
+  const candidates = rankAvailableDrivers(S, t.triedDriverIds, t.from);
+  t.log = Array.isArray(t.log) ? t.log : [];
+  if (!candidates.length) {
+    t.status = 'no_drivers_available';
+    t.awaitingConsentDriver = null;
+    t.log.push({ at: now, st: 'no_drivers_available', why: 'timeout' });
+    return true;
+  }
+  const next = candidates[0];
+  if (!next.isFlagged) {
+    const d = (S.drivers || []).find(x => x.id === next.id);
+    const v = d && (S.vehicles || []).find(x => x.id === d.vehicleId);
+    t.targetDriverId = next.id;
+    t.driverId = next.id;
+    t.vehicleId = v ? v.id : t.vehicleId;
+    t.driverName = next.name;
+    t.driverPlate = next.plate;
+    t.driverPhoto = next.photoUrl;
+    if (d) t.expect = { code: Core.idCode(d), auto: v ? v.code : '', plate: next.plate, name: d.name, smg: d.smg || '' };
+    t.status = 'requested';
+    t.awaitingConsentDriver = null;
+    t.requestedAt = now;
+    t.log.push({ at: now, st: 'requested', why: 'auto_reassign', to: next.id });
+    return true;
+  }
+  t.status = 'awaiting_rider_consent';
+  t.awaitingConsentDriver = {
+    id: next.id, name: next.name, plate: next.plate, photoUrl: next.photoUrl,
+    pendingChallansCount: next.pendingChallansCount, disputesCount: next.disputesCount,
+    incidentsCount: next.incidentsCount, offenceStrikes: next.offenceStrikes
+  };
+  t.log.push({ at: now, st: 'awaiting_rider_consent', why: 'flagged_fallback', candidate: next.id });
+  return true;
+}
+function checkRideTimeout(t, now = Date.now()) {
+  if (!t || t.status !== 'requested') return false;
+  const reqAt = Number(t.requestedAt || t.at || (t.createdAt ? Date.parse(t.createdAt) : now));
+  if (!reqAt || now - reqAt < WAIT_TIMEOUT_MS) return false;
+  return evaluateRideFallback(t, now);
+}
+const rideTimeoutTimer = setInterval(() => {
+  let changed = false; const now = Date.now();
+  for (const t of (S.trips || [])) { if (checkRideTimeout(t, now)) changed = true; }
+  if (changed) { write(); tell(); }
+}, 15000);
+if (rideTimeoutTimer.unref) rideTimeoutTimer.unref();
 const TYPE = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.webp': 'image/webp', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.json': 'application/json' };
 http.createServer(async (req, res) => {
   res.setHeader('X-Content-Type-Options', 'nosniff'); res.setHeader('Referrer-Policy', 'no-referrer'); res.setHeader('X-Frame-Options', 'DENY');
