@@ -375,7 +375,7 @@ function pick(s, standId, now, women, skip) {
   return ok.sort((a, b) => Math.round(dist(a) * 2) - Math.round(dist(b) * 2) || (women ? stats(s, b).safety - stats(s, a).safety : (a.queued || 0) - (b.queued || 0)))[0];
 }
 const step = (t, st, now, x) => { t.status = st; t.log.push(Object.assign({ at: now, st }, x)); if (st === 'completed' || st === 'cancelled') t.path = null; };
-const cleanDoc = p => { need(p.no && String(p.no).trim().length >= 3, 'needNo'); return { no: clip(p.no, 40).toUpperCase(), exp: /^\d{4}-\d\d-\d\d$/.test(p.exp || '') ? p.exp : null, file: clip(p.file, 250000) || null, status: 'pending' }; };
+const cleanDoc = p => { need(p.no && String(p.no).trim().length >= 3, 'needNo'); return { no: clip(p.no, 40).toUpperCase(), exp: /^\d{4}-\d\d-\d\d$/.test(p.exp || '') ? p.exp : null, file: clip(p.file, 350000) || null, status: 'pending' }; };
 const PLATE = /^[A-Z]{2}[- ]?\d{1,2}[- ]?[A-Z]{1,3}[- ]?\d{1,4}$/;
 
 const hasActiveRental = (s, d, now) => {
@@ -393,7 +393,7 @@ const ACT = {
   registerDriver: ['guest', (s, a, p, now) => {
     need(!s.drivers.some(x => x.phone === a.phone), 'already'); need(clip(p.name).trim(), 'needName'); need(p.consent, 'needConsent'); need(/^\d{4}$/.test(p.aadhaar4 || ''), 'needAadhaar');
     let id = nid(s, 'D'); while (s.drivers.some(x => x.id === id)) id = nid(s, 'D');
-    const d = { id, name: clip(p.name, 60).trim(), phone: a.phone, aadhaar4: p.aadhaar4, gender: p.gender === 'F' ? 'F' : 'M', photo: clip(p.photo, 60000) || null, look: Math.floor(now % 97), owns: !!p.owns, status: 'pending', at: now, consentAt: now, terms: TERMS, train: !!p.train, online: false, standId: null, oldIds: [], docs: { dl: cleanDoc(p.dl || {}), badge: cleanDoc(p.badge || {}), pvc: null } };
+    const d = { id, name: clip(p.name, 60).trim(), phone: a.phone, aadhaar4: p.aadhaar4, gender: p.gender === 'F' ? 'F' : 'M', photo: clip(p.photo, 350000) || null, look: Math.floor(now % 97), owns: !!p.owns, status: 'pending', at: now, consentAt: now, terms: TERMS, train: !!p.train, online: false, standId: null, oldIds: [], docs: { dl: cleanDoc(p.dl || {}), badge: cleanDoc(p.badge || {}), pvc: null } };
     if (p.owns) { const v = p.vehicle || {}, plate = clip(v.plate, 16).toUpperCase().trim(); need(PLATE.test(plate), 'badPlate'); need(!s.vehicles.some(x => x.plate.replace(/\W/g, '') === plate.replace(/\W/g, '')), 'plateUsed');
       let vid = nid(s, 'V'); while (s.vehicles.some(x => x.id === vid)) vid = nid(s, 'V');
       const x = { id: vid, plate, model: clip(v.model, 40) || 'Auto-rickshaw', ownerId: d.id, status: 'pending', at: now, docs: {} }; DOCS.vehicle.forEach(k => { x.docs[k] = cleanDoc(v[k] || {}); }); x.code = code('V', x.id + plate); s.vehicles.push(x); d.vehicleId = x.id; }
@@ -527,7 +527,7 @@ const ACT = {
     }
     if (p.standId && by(s.stands, p.standId)) d.standId = p.standId;
     if (p.lang && ['en', 'kn', 'hi', 'ur'].includes(p.lang)) d.lang = p.lang;
-    if (p.photo) { need(/^data:image\//.test(p.photo), 'bad'); d.pendingPhoto = clip(p.photo, 200000); d.photoStatus = 'pending'; }
+    if (p.photo) { need(/^data:image\//.test(p.photo), 'bad'); d.pendingPhoto = clip(p.photo, 350000); d.photoStatus = 'pending'; }
     d.profileUpdatedAt = now;
     notify(s, 'police', 'Driver profile updated: ' + d.name + (p.photo ? ' (photo pending review)' : ''), 'ಚಾಲಕರ ಪ್ರೊಫೈಲ್ ನವೀಕರಿಸಲಾಗಿದೆ: ' + d.name, now, 'drivers');
     return { ok: true, photoStatus: d.photoStatus || null };

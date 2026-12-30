@@ -4,8 +4,8 @@
 @font-face{font-family:'Noto Sans Kannada';src:url(fonts/kannada.woff2) format('woff2');font-weight:100 900;font-display:swap;unicode-range:U+0C80-0CFF,U+0964-0965,U+200C-200D,U+25CC}
 @font-face{font-family:'Noto Sans Devanagari';src:url(fonts/hindi.woff2) format('woff2');font-weight:100 900;font-display:swap;unicode-range:U+0900-097F,U+1CD0-1CFF,U+20B9,U+A8E0-A8FF}
 @font-face{font-family:'Noto Sans Arabic';src:url(fonts/urdu.woff2) format('woff2');font-weight:100 900;font-display:swap;unicode-range:U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFF}
-:root{--brand:#0B2E63;--brand-2:#173F82;--side:#0A2756;--sel:#0B2E63;--sel2:#173F82;--acc:#0B2E63;--bar:#173F82;--navy-t:#E9EEF7;--on:#C4CCDA;--bg:#F6F8FC;--card:#fff;--fill:#EEF1F8;--fill-2:#E1E8F2;--ink:#0A1B33;--ink-2:#2B3A52;--ink-3:#56647A;--line:#DCE3EE;--line-2:#E9EEF5;
- --green:#05704A;--green-t:#E3F4EB;--green-x:#05704A;--amber:#0B2E63;--amber-t:#E1E8F4;--red:#C0271B;--red-t:#FDECEA;--red-x:#C0271B;--plate:#FFC21A;--r:12px;--rs:8px;--font:Inter,'Noto Sans Kannada','Noto Sans Devanagari','Noto Sans Arabic',system-ui,'Segoe UI',Roboto,sans-serif;color-scheme:light}
+:root{--brand:#1B2B44;--brand-2:#284066;--side:#162235;--sel:#1B2B44;--sel2:#284066;--acc:#1B2B44;--bar:#284066;--navy-t:#EFECE6;--on:#CFCBC2;--bg:#F8F7F4;--card:#FFFFFF;--fill:#F1EFEA;--fill-2:#E7E4DC;--ink:#1A1A1A;--ink-2:#3D3D3D;--ink-3:#5C5C5C;--line:#E5E3DC;--line-2:#ECEAE4;
+ --green:#0F5F42;--green-t:#EAF3EE;--green-x:#0F5F42;--amber:#7A4F01;--amber-t:#FBF3E0;--red:#A6261E;--red-t:#FAECEC;--red-x:#A6261E;--plate:#F5C533;--r:8px;--rs:6px;--font:Inter,'Noto Sans Kannada','Noto Sans Devanagari','Noto Sans Arabic',system-ui,'Segoe UI',Roboto,sans-serif;color-scheme:light}
 html.dark{--brand:#10274B;--brand-2:#1D437F;--side:#0B1C38;--sel:#2C5FB3;--sel2:#3A70C9;--acc:#A9C7FA;--bar:#6C9BE8;--navy-t:#1A2D4D;--on:#B9C6DA;--bg:#0A1424;--card:#121F35;--fill:#1B2A44;--fill-2:#263754;--ink:#EEF3FB;--ink-2:#CBD6E7;--ink-3:#9DACC3;--line:#2A3A56;--line-2:#22314B;--green:#0B7A52;--green-t:#0F3328;--green-x:#7FE0B4;--amber:#CFE0FF;--amber-t:#1F3455;--red:#C9352A;--red-t:#3B1A1C;--red-x:#FFA69E;color-scheme:dark}
 html{font-size:16px;scroll-padding-top:5rem}html.l{font-size:18px}html.xl{font-size:20px}
 html,body{min-height:100%}body{margin:0;background:var(--bg);color:var(--ink);font:400 1rem/1.55 var(--font);-webkit-font-smoothing:antialiased;overflow-x:clip}
@@ -85,30 +85,20 @@ label.fl{display:flex;flex-direction:column;gap:.375rem;font-size:.9375rem;font-
 .fare-hero{background:var(--navy-t);border:1.5px solid var(--acc);border-radius:var(--r);padding:1rem 1.125rem;display:grid;gap:.65rem}
 .fare-hero-top{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:.5rem}
 .fare-hero-meta{display:flex;gap:.5rem;flex-wrap:wrap}
-/* Karnataka Transport / Parivahan-style digital document cards */
-.doc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5rem,1fr));gap:.65rem}
-.doc-thumb{border:1px solid var(--line);border-radius:var(--rs);background:var(--card);padding:0;overflow:hidden;text-align:start;display:flex;flex-direction:column;transition:transform .12s,box-shadow .12s}
-.doc-thumb:hover{transform:translateY(-1px);box-shadow:0 4px 12px rgba(11,46,99,.15)}
-.doc-thumb-cap{padding:.4rem .55rem;display:flex;justify-content:space-between;align-items:center;gap:.35rem;font-size:.75rem;font-weight:700;background:var(--card)}
-.pcard{position:relative;background:linear-gradient(135deg,#F7FAFF 0%,#EAF1FB 100%);border:1.5px solid #B7C8E2;border-radius:10px;padding:.85rem;color:#0A1B33;overflow:hidden;display:grid;gap:.55rem;font-family:var(--font)}
-.pcard.rc{background:linear-gradient(135deg,#F4FBF7 0%,#E3F4EB 100%);border-color:#9AD0B7}
-.pcard.permit,.pcard.fc{background:linear-gradient(135deg,#FFFDF3 0%,#F9F0D3 100%);border-color:#E0C980}
-.pcard.insurance{background:linear-gradient(135deg,#F9F6FF 0%,#EDE6FA 100%);border-color:#C6B7E8}
-.pcard.psv_badge{background:linear-gradient(135deg,#F4F7FC 0%,#E2E9F7 100%);border-color:#A8BBE0}
-.pcard-hd{display:flex;justify-content:space-between;align-items:center;gap:.5rem;border-bottom:1.5px solid rgba(11,46,99,.18);padding-bottom:.35rem}
-.pcard-hd b{font-size:.72rem;letter-spacing:.04em;text-transform:uppercase;color:#0B2E63}
-.pcard-hd span{font-size:.66rem;font-weight:800;color:#fff;background:#0B2E63;padding:.1rem .4rem;border-radius:4px;white-space:nowrap}
-.pcard-bd{display:flex;gap:.65rem;align-items:center}
-.pcard-meta{display:grid;gap:.18rem;font-size:.78rem;line-height:1.3;min-width:0}
-.pcard-meta .pnum{font:800 .88rem/1.25 ui-monospace,Menlo,Consolas,monospace;color:#0B2E63;overflow-wrap:anywhere}
-.pcard-wm{position:absolute;right:-.6rem;bottom:.65rem;transform:rotate(-18deg);font-size:.8rem;font-weight:900;letter-spacing:.12em;padding:.12rem .8rem;border:2px solid;border-radius:4px;opacity:.26;pointer-events:none}
-.pcard-wm.ok{color:#05704A;border-color:#05704A}.pcard-wm.bad{color:#C0271B;border-color:#C0271B}.pcard-wm.pend{color:#9A6700;border-color:#9A6700}
-.pcard.mini{padding:.45rem;gap:.28rem;border-radius:0;border:0;border-bottom:1px solid var(--line-2)}
-.pcard.mini .pcard-hd{padding-bottom:.2rem}.pcard.mini .pcard-hd b{font-size:.58rem}.pcard.mini .pcard-hd span{font-size:.52rem;padding:.05rem .25rem}
-.pcard.mini .pcard-meta{font-size:.62rem}.pcard.mini .pcard-meta .pnum{font-size:.64rem}
-.pcard.mini .pcard-wm{font-size:.56rem;bottom:.35rem;right:-.5rem}
-.pcard-img{width:100%;max-height:16rem;object-fit:contain;border-radius:8px;background:#fff;border:1px solid var(--line)}
-.pcard-img.mini{height:5.6rem;object-fit:cover;border-radius:0;border:0}
+/* clean editorial document flashcards & full-screen document reader */
+.face-init{display:inline-grid;place-items:center;border-radius:50%;background:var(--fill-2);color:var(--ink);font-weight:700;border:1px solid var(--line);letter-spacing:.02em;flex:none}
+.flash-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.85rem}
+@media(max-width:640px){.flash-grid{grid-template-columns:1fr}}
+.flash-card{display:flex;flex-direction:column;gap:.55rem;width:100%;text-align:start;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:1rem 1.15rem;transition:border-color .15s,background .15s}
+.flash-card:hover{border-color:var(--ink-3);background:var(--bg)}
+.flash-title{font-size:1rem;font-weight:700;color:var(--ink);line-height:1.3}
+.flash-num{font:600 .95rem/1.4 ui-monospace,Menlo,Consolas,monospace;color:var(--ink-2);overflow-wrap:anywhere}
+.flash-open{font-size:.82rem;font-weight:700;color:var(--acc);white-space:nowrap}
+.doc-empty-frame{border:1.5px dashed #C7C3B8;background:var(--bg);border-radius:var(--r);padding:1.75rem 1.25rem;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:.4rem;color:var(--ink-2)}
+.doc-photo-box{display:flex;flex-direction:column;gap:.4rem;align-items:center}
+.pcard-img{width:100%;max-height:24rem;object-fit:contain;border-radius:var(--rs);background:var(--bg);border:1px solid var(--line);cursor:zoom-in;transition:transform .2s ease}
+.pcard-img.zoomed{max-height:none;transform:scale(1.25);transform-origin:top center;cursor:zoom-out;margin-bottom:2rem}
+.doc-reader .kv{border:1px solid var(--line);border-radius:var(--r);background:var(--card)}
 /* Rapido-style live tracking overlay & compact ride card */
 .map-wrap{position:relative}
 .eta-pill{position:absolute;top:.75rem;left:50%;transform:translateX(-50%);z-index:900;background:#0A1B33;color:#fff;border-radius:99px;padding:.45rem 1rem;box-shadow:0 6px 20px rgba(10,27,51,.35);display:flex;flex-direction:column;align-items:center;text-align:center;max-width:calc(100% - 2rem);pointer-events:none}

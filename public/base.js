@@ -58,9 +58,13 @@ const ic = (n, s) => `<svg ${n === 'go' || n === 'back' || n === 'out' ? 'class=
 const LOGO = '<svg width="34" height="34" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="10" fill="#fff"/><path d="M7 26v-8c0-4 3-7 7-7h9l7 8h3v7h-3" fill="none" stroke="#0B2E63" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><circle cx="13" cy="27" r="3.2" fill="#0B2E63"/><path d="M19 25l3.5 3.500L30 21" fill="none" stroke="#05704A" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 /* sample portrait, drawn from the driver's number, used until a real photo is added */
 function face(o, s) {
-  s = s || 52; if (o && o.photo && /^data:image\//.test(o.photo)) return `<img class="face" src="${esc(o.photo)}" width="${s}" height="${s}" alt="">`;
-  const n = (o && o.look) || 0, f = o && o.gender === 'F', sk = ['#C68A5E', '#A86F45', '#8D5A36', '#D19A6C'][n % 4], h = ['#1B1412', '#2A1C16', '#3A3A3A'][n % 3], b = ['#C9D6EA', '#DCE7D3', '#D5E3E8', '#E3D3E6'][n % 4];
-  return `<svg class="face" width="${s}" height="${s}" viewBox="0 0 60 60" aria-hidden="true"><rect width="60" height="60" fill="${b}"/>${f ? `<path d="M15 30c0-13 7-19 15-19s15 6 15 19v14H15z" fill="${h}"/>` : ''}<path d="M8 62c1-12 9-17 22-17s21 5 22 17z" fill="${f ? '#7A2E4D' : '#8FA3C4'}"/><path d="M25 38h10v9l-5 4-5-4z" fill="${sk}"/><ellipse cx="30" cy="28" rx="11" ry="13" fill="${sk}"/>${f ? `<path d="M19 26c1-10 7-12 11-12s10 2 11 12c-4-2-7-5-11-8-4 3-7 6-11 8z" fill="${h}"/><circle cx="30" cy="21" r="1.3" fill="#B3202A"/>` : `<path d="M18.5 27c-1-12 5-15 11.5-15s12.5 3 11.5 15c-1-5-3-8-4-8-5 1-10 1-15 0-1 0-3 3-4 8z" fill="${h}"/>`}${!f && n % 2 ? `<path d="M24 34c2-2 4-2 6-1 2-1 4-1 6 1-2 1-4 1-6 0-2 1-4 1-6 0z" fill="${h}"/>` : ''}<circle cx="25.5" cy="28" r="1.3" fill="#1b1412"/><circle cx="34.5" cy="28" r="1.3" fill="#1b1412"/><path d="M27 ${!f && n % 2 ? 37 : 35.5}c2 1.5 4 1.5 6 0" stroke="#5c2f1c" stroke-width="1.3" fill="none" stroke-linecap="round"/></svg>`;
+  s = s || 52;
+  if (o && o.photo && /^data:image\//.test(o.photo)) return `<img class="face" src="${esc(o.photo)}" width="${s}" height="${s}" alt="${esc((o.name || '').trim())}">`;
+  const rawName = (o && (o.name || o.kn || '')) || 'DR';
+  const parts = String(rawName).trim().split(/\s+/).filter(Boolean);
+  const init = (parts.length >= 2 ? parts[0][0] + parts[1][0] : rawName.slice(0, 2)).toUpperCase();
+  const fs = Math.max(12, Math.round(s * 0.36));
+  return `<span class="face face-init" style="width:${s}px;height:${s}px;font-size:${fs}px" aria-label="${esc(rawName)}">${esc(init)}</span>`;
 }
 
 /* ---------- storage: the page finds out by itself where it is running ---------- */
@@ -157,24 +161,27 @@ const Voice = {
     toast(L('This browser has no voice for this language. Chrome on Android and Microsoft Edge have one.', 'ಈ ಬ್ರೌಸರ್‌ನಲ್ಲಿ ಈ ಭಾಷೆಯ ಧ್ವನಿ ಇಲ್ಲ. ಆಂಡ್ರಾಯ್ಡ್ ಕ್ರೋಮ್ ಮತ್ತು ಮೈಕ್ರೋಸಾಫ್ಟ್ ಎಡ್ಜ್‌ನಲ್ಲಿ ಇದೆ.'), 1);
   }
 };
-/* realistic Karnataka Transport / Parivahan-style digital document card (or uploaded image) */
+/* clean editorial document flashcard & full-screen document reader preview */
+function docFlashcard(doc, driverId) {
+  if (!doc) return '';
+  const titles = { dl: 'Driving Licence', rc: 'Registration (RC)', permit: 'Auto Permit', fc: 'Fitness (FC)', insurance: 'Motor Insurance', psv_badge: 'PSV Driver Badge' };
+  const title = titles[doc.key] || doc.label || 'Document';
+  const hasPhoto = !!(doc.imageUrl && /^data:image\//.test(doc.imageUrl));
+  const st = doc.status || 'missing';
+  const pillCls = ['valid', 'soon', 'ok', 'active'].includes(st) ? (hasPhoto ? 'o' : 'w') : st === 'pending' ? 'w' : 'x';
+  const pillTxt = !hasPhoto && ['valid', 'soon', 'ok', 'active'].includes(st) ? L('Photo Needed', 'ಫೋಟೋ ಬೇಕು') : tr('st', st);
+  const expStr = doc.expiry ? day(doc.expiry) : (st === 'missing' ? L('Not uploaded', 'ಅಪ್‌ಲೋಡ್ ಆಗಿಲ್ಲ') : '—');
+  return `<button type="button" class="flash-card" data-a="openDoc" data-d="${esc(driverId)}" data-k="${esc(doc.key)}"><div class="row bt wr" style="gap:.5rem"><b class="flash-title">${esc(title)}</b><span class="chip ${pillCls}">${esc(pillTxt)}</span></div><div class="flash-num ltr">${esc(doc.number || '—')}</div><div class="row bt" style="gap:.5rem"><span class="ty">${L('Valid till', 'ಮಾನ್ಯತೆ')}: ${esc(expStr)}</span><span class="flash-open">${L('Open →', 'ತೆರೆಯಿರಿ →')}</span></div></button>`;
+}
 function docPreviewCard(doc, driver, plate, opts) {
-  opts = opts || {}; const mini = !!opts.mini, masked = !!opts.masked;
+  opts = opts || {}; const masked = !!opts.masked, canUpload = !!opts.canUpload;
   if (!doc) return '';
   if (doc.imageUrl && /^data:image\//.test(doc.imageUrl)) {
-    return `<img class="pcard-img ${mini ? 'mini' : ''}" src="${esc(doc.imageUrl)}" alt="${esc(doc.label)}">`;
+    return `<div class="doc-photo-box"><img class="pcard-img" data-a="zoomDoc" src="${esc(doc.imageUrl)}" alt="${esc(doc.label)}"><span class="ty">${L('Tap photo to zoom in / out', 'ಜೂಮ್ ಮಾಡಲು ಫೋಟೋ ಒತ್ತಿ')}</span></div>`;
   }
-  const st = doc.status || 'valid';
-  const wmCls = ['valid', 'soon', 'ok', 'active'].includes(st) ? 'ok' : st === 'pending' ? 'pend' : 'bad';
-  const wmTxt = wmCls === 'ok' ? 'VERIFIED' : wmCls === 'pend' ? 'PENDING' : st.toUpperCase();
-  const titles = { dl: 'Driving Licence', rc: 'Registration Cert. (RC)', permit: 'Contract Carriage Permit', fc: 'Fitness Certificate (FC)', insurance: 'Motor Insurance', psv_badge: 'PSV Driver Badge' };
-  const head = titles[doc.key] || doc.label || 'Document';
-  const expStr = doc.expiry ? day(doc.expiry) : (st === 'missing' ? 'Not uploaded' : '-');
-  const numStr = doc.number || '—';
-  const addrRow = mini ? '' : masked
-    ? `<span class="ty" style="font-size:.7rem;color:#56647A">Address: [Masked] · DOB: ••/••/••••</span>`
-    : `<span class="ty" style="font-size:.7rem;color:#56647A">Issuing Authority: RTO Shivamogga (KA-14)</span>`;
-  return `<div class="pcard ${esc(doc.key)} ${mini ? 'mini' : ''}"><div class="pcard-hd"><b>${esc(head)}</b><span>KA · PARIVAHAN</span></div><div class="pcard-bd">${face(driver, mini ? 30 : 54)}<div class="pcard-meta"><span class="pnum">${esc(numStr)}</span><b>${esc(driver ? nm(driver) : '')}</b>${plate ? `<span>Reg: <b class="ltr">${esc(plate)}</b></span>` : ''}<span>Valid till: <b>${esc(expStr)}</b></span>${addrRow}</div></div><span class="pcard-wm ${wmCls}">${esc(wmTxt)}</span></div>`;
+  const st = doc.status || 'missing';
+  const uploadCtrl = canUpload ? `<label class="btn s m" style="cursor:pointer;margin-top:.5rem">${ic('cam', 18)} ${L('Upload Real Document Photo', 'ನೈಜ ದಾಖಲೆ ಫೋಟೋ ಅಪ್‌ಲೋಡ್')}<input type="file" accept="image/*" capture="environment" data-file="docQuick" data-k="${esc(doc.coreKey || doc.key)}" hidden></label>` : '';
+  return `<div class="doc-empty-frame"><b style="font-size:.95rem">${L('No photo uploaded — Upload real document', 'ಫೋಟೋ ಅಪ್‌ಲೋಡ್ ಆಗಿಲ್ಲ — ನೈಜ ದಾಖಲೆ ಅಪ್‌ಲೋಡ್ ಮಾಡಿ')}</b><span class="ty">${esc(doc.label || '')}${plate ? ' · ' + esc(plate) : ''}${masked ? ' · ' + L('Address masked for privacy', 'ಗೌಪ್ಯತೆಗಾಗಿ ವಿಳಾಸ ಮರೆಯಾಗಿದೆ') : ''}</span>${st === 'missing' ? '' : `<span class="ty ltr">${esc(doc.number || '—')}</span>`}${uploadCtrl}</div>`;
 }
 const mark = () => $$('[data-a=say]').forEach(b => { b.innerHTML = ic(Voice.on ? 'stop' : 'say'); b.setAttribute('aria-pressed', Voice.on); });
 
@@ -182,7 +189,7 @@ const mark = () => $$('[data-a=say]').forEach(b => { b.innerHTML = ic(Voice.on ?
 let toastT; function toast(m, bad) { let t = $('#toast'); if (!t) { t = document.createElement('div'); t.id = 'toast'; t.setAttribute('role', 'status'); document.body.append(t); } t.textContent = m; t.className = bad ? 'x' : ''; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 4200); }
 function qrSvg(text) { const q = qrcode(0, 'M'); q.addData(text); q.make(); const n = q.getModuleCount(); let p = ''; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) p += `M${x} ${y}h1v1h-1z`; return `<svg viewBox="-1 -1 ${n + 2} ${n + 2}" shape-rendering="crispEdges" role="img" aria-label="QR"><path d="${p}" fill="#0A1B33"/></svg>`; }
 const codeUrl = c => (window.claude ? PUBLIC_URL : /^https?:$/.test(location.protocol) ? location.origin + location.pathname : PUBLIC_URL) + '#v-' + c;
-function shrink(file, max) { return new Promise((ok, no) => { if (!file) return ok(null); if (!/^image\//.test(file.type)) return no({ key: 'bad' }); const i = new Image(), u = URL.createObjectURL(file); i.onload = () => { const k = Math.min(1, max / Math.max(i.width, i.height)), c = document.createElement('canvas'); c.width = i.width * k; c.height = i.height * k; c.getContext('2d').drawImage(i, 0, 0, c.width, c.height); URL.revokeObjectURL(u); ok(c.toDataURL('image/jpeg', .55)); }; i.onerror = () => no({ key: 'bad' }); i.src = u; }); }
+function shrink(file, max, q) { max = max || 900; q = typeof q === 'number' ? q : 0.75; return new Promise((ok, no) => { if (!file) return ok(null); if (!/^image\//.test(file.type)) return no({ key: 'bad' }); const i = new Image(), u = URL.createObjectURL(file); i.onload = () => { const k = Math.min(1, max / Math.max(i.width, i.height)), c = document.createElement('canvas'); c.width = Math.round(i.width * k); c.height = Math.round(i.height * k); c.getContext('2d').drawImage(i, 0, 0, c.width, c.height); URL.revokeObjectURL(u); ok(c.toDataURL('image/jpeg', q)); }; i.onerror = () => no({ key: 'bad' }); i.src = u; }); }
 async function readQr(file) { const i = new Image(), u = URL.createObjectURL(file); await new Promise((ok, no) => { i.onload = ok; i.onerror = () => no({ key: 'bad' }); i.src = u; }); for (const m of [900, 1500, 500]) { const k = Math.min(1, m / Math.max(i.width, i.height)), c = document.createElement('canvas'); c.width = Math.round(i.width * k); c.height = Math.round(i.height * k); const g = c.getContext('2d'); g.drawImage(i, 0, 0, c.width, c.height); const r = jsQR(g.getImageData(0, 0, c.width, c.height).data, c.width, c.height); if (r) { URL.revokeObjectURL(u); return r.data; } } return null; }
 /* ---------- live camera: reads the QR while you point at it. Nothing is saved or sent. The number can be typed in the same place. ---------- */
 const Cam = {
