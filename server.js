@@ -868,21 +868,91 @@ async function api(req, res, url) {
   }
   if (p === 'lookup') {
     limit('look|' + ip, 120, 6e4);
-    const raw = Core.lookup(S, url.searchParams.get('c'), Core.clock(S, Date.now()));
+    const now = Core.clock(S, Date.now());
+    const raw = Core.lookup(S, url.searchParams.get('c'), now);
     const c = raw.card || null;
+    const d = c ? (S.drivers || []).find(x => x.id === c.id) : null;
+    const v = d ? (S.vehicles || []).find(x => x.id === d.vehicleId) : null;
+    const maskNo = no => {
+      const s = String(no || '').trim();
+      return s.length > 6 ? s.slice(0, 6) + '••••' : (s ? '••••' : '—');
+    };
+    const redactImg = (k, urlStr) => {
+      if (!urlStr) return '';
+      if (k === 'dl') return String(urlStr).replace(/\/dl\.svg$/i, '/dl_redacted.svg');
+      if (k === 'rc') return String(urlStr).replace(/\/rc\.svg$/i, '/rc_redacted.svg');
+      return '';
+    };
+    const statusWord = st => st === 'ok' || st === 'valid' ? 'Verified' : st === 'expired' ? 'Expired' : 'Pending';
+    const docBuilt = d ? Core.buildDocuments(S, d, now, true) : {};
+    const PAPER_META = [
+      ['dl', 'Driving Licence'],
+      ['rc', 'RC'],
+      ['permit', 'Permit'],
+      ['fc', 'Fitness (FC)'],
+      ['insurance', 'Insurance'],
+      ['puc', 'PUC'],
+      ['pvc', 'Police Verification']
+    ];
+    const papers = d ? PAPER_META.map(([k, label]) => {
+      const doc = docBuilt[k] || (d.docs && d.docs[k]) || (v && v.docs && v.docs[k]) || null;
+      const st = doc ? statusWord(doc.status) : 'Pending';
+      return {
+        key: k,
+        label,
+        status: st,
+        number: doc && doc.number ? maskNo(doc.number) : (doc && doc.no ? maskNo(doc.no) : '—'),
+        expiry: (doc && (doc.expiry || doc.exp)) || null,
+        imageUrl: doc && doc.imageUrl ? redactImg(k, doc.imageUrl) : ''
+      };
+    }) : [];
+    const safePreviews = {};
+    if (c && c.docPreviews) {
+      if (c.docPreviews.dl) safePreviews.dl = Object.assign({}, c.docPreviews.dl, { number: maskNo(c.docPreviews.dl.number), imageUrl: redactImg('dl', c.docPreviews.dl.imageUrl) });
+      if (c.docPreviews.rc) safePreviews.rc = Object.assign({}, c.docPreviews.rc, { number: maskNo(c.docPreviews.rc.number), imageUrl: redactImg('rc', c.docPreviews.rc.imageUrl) });
+    }
+    const hasPendingChallans = !!(c && c.challans && c.challans.count > 0);
+    const safeCard = c ? {
+      id: c.id,
+      name: c.name,
+      kn: c.kn,
+      smg: c.smg || (d && d.smg) || '',
+      code: c.code || raw.code,
+      plate: c.plate,
+      model: c.model,
+      photo: c.photo || (d && (d.photo || d.photoUrl)) || null,
+      photoUrl: c.photo || (d && (d.photo || d.photoUrl)) || null,
+      idType: c.idType || (c.isTuid ? 'TUID' : 'UID'),
+      isTuid: !!c.isTuid,
+      ownerName: c.isTuid ? (c.ownerName || 'Vehicle Owner') : null,
+      night: !!c.night,
+      permitSt: c.permitSt || null,
+      docsOk: !!c.docsOk,
+      docs: papers.map(x => ({ k: x.key, label: x.label, st: x.status === 'Verified' ? 'ok' : x.status === 'Expired' ? 'expired' : 'pending' })),
+      docPreviews: safePreviews,
+      hasPendingChallans,
+      r: c.r || null,
+      milestones: c.milestones || [],
+      uidRatings: c.uidRatings || null
+    } : null;
     return send(res, 200, {
       code: raw.code,
+      kind: raw.kind,
       result: raw.result,
       night: !!raw.night,
       plate: (c && c.plate) || raw.plate || null,
-      driverName: c ? c.name : null,
-      driverId: c ? c.id : null,
+      smgId: (c && c.smg) || (d && d.smg) || null,
       uidType: c ? (c.idType || (c.isTuid ? 'TUID' : 'UID')) : (raw.kind || null),
-      isVerified: raw.result === 'ok',
       status: raw.result === 'suspended' ? 'Suspended' : raw.result === 'ok' ? 'Active' : raw.result,
-      hasPendingChallans: !!(c && c.challans && c.challans.count > 0),
+      isVerified: raw.result === 'ok',
+      driverName: c ? c.name : null,
+      driverPhoto: c ? (c.photo || (d && (d.photo || d.photoUrl)) || null) : null,
+      hasPendingChallans,
       nightPermitValid: !!(c && c.night),
-      docsValid: !!(c && c.docsOk)
+      docsValid: !!(c && c.docsOk),
+      papers,
+      documents: papers,
+      card: safeCard
     });
   }
   if (p === 'drivers/available' && req.method === 'GET') {
