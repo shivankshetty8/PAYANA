@@ -245,12 +245,22 @@ async function pollRidesNow() {
         ui.incomingRides = j.rides || [];
         if (prev !== next) render();
       }
+      const dPay = (Store.V.trips || []).find(t => t.status === 'awaiting_payment');
+      if (dPay) {
+        const r2 = await fetch(`/api/rides/${encodeURIComponent(dPay.id)}?t=${Date.now()}`, { cache: 'no-store', headers: auth });
+        if (r2.ok) {
+          const j2 = await r2.json();
+          if (j2.status !== dPay.status || !!j2.passengerPaid !== !!dPay.passengerPaid || !!j2.driverReceived !== !!dPay.driverReceived) {
+            await Store.pull(); Store.tell();
+          }
+        }
+      }
     } catch (e) { }
     ridePollBusy = false;
     return;
   }
   const lt = Store.actor.role === 'passenger' && liveTrip();
-  if (lt && ['requested', 'awaiting_rider_consent', 'accepted', 'arriving', 'arrived', 'riding'].includes(lt.status)) {
+  if (lt && ['requested', 'awaiting_rider_consent', 'awaiting_payment', 'accepted', 'arriving', 'arrived', 'riding'].includes(lt.status)) {
     ridePollBusy = true;
     try {
       const r = await fetch(`/api/rides/${encodeURIComponent(lt.id)}?t=${Date.now()}`, { cache: 'no-store', headers: auth });
@@ -273,7 +283,9 @@ async function pollRidesNow() {
           || (j.targetDriverId && j.targetDriverId !== lt.targetDriverId)
           || (j.requestedAt && Number(j.requestedAt) !== Number(lt.requestedAt))
           || ((j.awaitingConsentDriver && j.awaitingConsentDriver.id) !== (lt.awaitingConsentDriver && lt.awaitingConsentDriver.id))
-          || (j.arrived !== lt.arrived);
+          || (j.arrived !== lt.arrived)
+          || (!!j.passengerPaid !== !!lt.passengerPaid)
+          || (!!j.driverReceived !== !!lt.driverReceived);
         if (changed) { await Store.pull(); Store.tell(); }
       }
     } catch (e) { }
@@ -315,6 +327,35 @@ setInterval(() => {
   const rem = Math.max(0, Math.ceil((reqAt + 60000 - Date.now()) / 1000));
   el.textContent = String(Math.floor(rem / 60)).padStart(2, '0') + ':' + String(rem % 60).padStart(2, '0');
 }, 1000);
+A.endToPay = async el => {
+  const id = el.dataset.v;
+  try {
+    const r = await fetch(`/api/rides/${encodeURIComponent(id)}/complete`, { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, Store.token ? { Authorization: 'Bearer ' + Store.token } : {}), body: '{}' });
+    if (!r.ok) { const j = await r.json().catch(() => ({})); return toast(errText({ key: j.error || 'bad' }), 1); }
+    await Store.pull(); Store.tell();
+    toast(L('Waiting for two-way payment confirmation.', 'ಎರಡು ಕಡೆ ಪಾವತಿ ದೃಢೀಕರಣಕ್ಕೆ ಕಾಯುತ್ತಿದೆ.'));
+  } catch (e) { toast(errText({ key: 'net' }), 1); }
+};
+A.paidHandshake = async el => {
+  const id = el.dataset.v;
+  try {
+    const r = await fetch(`/api/rides/${encodeURIComponent(id)}/passenger-paid`, { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, Store.token ? { Authorization: 'Bearer ' + Store.token } : {}), body: '{}' });
+    if (!r.ok) { const j = await r.json().catch(() => ({})); return toast(errText({ key: j.error || 'bad' }), 1); }
+    const j = await r.json();
+    await Store.pull(); Store.tell();
+    toast(j.status === 'completed' ? L('Trip Completed ✓', 'ಸವಾರಿ ಪೂರ್ಣ ✓') : L('Marked as Paid — waiting for driver.', 'ಪಾವತಿ ಗುರುತಿಸಲಾಗಿದೆ.'));
+  } catch (e) { toast(errText({ key: 'net' }), 1); }
+};
+A.recvHandshake = async el => {
+  const id = el.dataset.v;
+  try {
+    const r = await fetch(`/api/rides/${encodeURIComponent(id)}/driver-received`, { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, Store.token ? { Authorization: 'Bearer ' + Store.token } : {}), body: '{}' });
+    if (!r.ok) { const j = await r.json().catch(() => ({})); return toast(errText({ key: j.error || 'bad' }), 1); }
+    const j = await r.json();
+    await Store.pull(); Store.tell();
+    toast(j.status === 'completed' ? L('Trip Completed ✓', 'ಸವಾರಿ ಪೂರ್ಣ ✓') : L('Marked as Received — waiting for passenger.', 'ಸ್ವೀಕಾರ ಗುರುತಿಸಲಾಗಿದೆ.'));
+  } catch (e) { toast(errText({ key: 'net' }), 1); }
+};
 A.consentDriver = async el => {
   const id = el.dataset.v;
   try {

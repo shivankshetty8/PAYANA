@@ -1026,7 +1026,7 @@ async function api(req, res, url) {
     });
     return send(res, 200, out);
   }
-  const rideActM = /^rides\/([^/]+)\/(accept|decline|start|complete|consent-driver|skip-driver|location)$/.exec(p);
+  const rideActM = /^rides\/([^/]+)\/(accept|decline|start|complete|arrive|passenger-paid|driver-received|consent-driver|skip-driver|location)$/.exec(p);
   if (rideActM && req.method === 'POST') {
     const a = who(req);
     const id = decodeURIComponent(rideActM[1]), actName = rideActM[2];
@@ -1080,7 +1080,52 @@ async function api(req, res, url) {
       write(); tell();
       return send(res, 200, { ok: true, id: t.id, status: t.status, targetDriverId: t.targetDriverId, awaitingConsentDriver: t.awaitingConsentDriver, requestedAt: t.requestedAt });
     }
+    if (actName === 'passenger-paid') {
+      if (a.role !== 'passenger' || t.passengerId !== a.id) throw { key: 'forbidden', code: 403 };
+      const nowIso = new Date().toISOString();
+      t.passengerPaid = true;
+      t.passengerPaidAt = t.passengerPaidAt || nowIso;
+      if (t.passengerPaid && t.driverReceived) {
+        t.status = 'completed';
+        t.paymentStatus = 'confirmed';
+        t.completedAt = t.completedAt || nowIso;
+        t.log = Array.isArray(t.log) ? t.log : [];
+        t.log.push({ at: Date.now(), st: 'completed', by: 'both_confirmed' });
+      } else if (t.status === 'riding') {
+        t.status = 'awaiting_payment';
+      }
+      await persistNow(); tell();
+      return send(res, 200, { ok: true, id: t.id, status: t.status, passengerPaid: t.passengerPaid, driverReceived: !!t.driverReceived, passengerPaidAt: t.passengerPaidAt, completedAt: t.completedAt || null, ride: t });
+    }
+    if (actName === 'driver-received') {
+      if (a.role !== 'driver' || t.driverId !== a.id) throw { key: 'forbidden', code: 403 };
+      const nowIso = new Date().toISOString();
+      t.driverReceived = true;
+      t.driverReceivedAt = t.driverReceivedAt || nowIso;
+      if (t.passengerPaid && t.driverReceived) {
+        t.status = 'completed';
+        t.paymentStatus = 'confirmed';
+        t.completedAt = t.completedAt || nowIso;
+        t.log = Array.isArray(t.log) ? t.log : [];
+        t.log.push({ at: Date.now(), st: 'completed', by: 'both_confirmed' });
+      } else if (t.status === 'riding') {
+        t.status = 'awaiting_payment';
+      }
+      await persistNow(); tell();
+      return send(res, 200, { ok: true, id: t.id, status: t.status, passengerPaid: !!t.passengerPaid, driverReceived: t.driverReceived, driverReceivedAt: t.driverReceivedAt, completedAt: t.completedAt || null, ride: t });
+    }
     if (a.role !== 'driver') throw { key: 'forbidden', code: 403 };
+    if (actName === 'arrive' || actName === 'complete') {
+      if (t.driverId !== a.id) throw { key: 'forbidden', code: 403 };
+      if (!['riding', 'arrived', 'awaiting_payment'].includes(t.status)) return send(res, 409, { error: 'bad', status: t.status });
+      t.status = 'awaiting_payment';
+      t.passengerPaid = !!t.passengerPaid;
+      t.driverReceived = !!t.driverReceived;
+      t.log = Array.isArray(t.log) ? t.log : [];
+      t.log.push({ at: Date.now(), st: 'awaiting_payment', by: a.id });
+      await persistNow(); tell();
+      return send(res, 200, { ok: true, id: t.id, status: t.status, passengerPaid: t.passengerPaid, driverReceived: t.driverReceived, ride: t });
+    }
     if (actName === 'accept') {
       if (t.status !== 'requested') return send(res, 409, { error: 'autoGone', status: t.status });
       const d = (S.drivers || []).find(x => x.id === a.id);
