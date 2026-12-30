@@ -747,7 +747,7 @@ async function api(req, res, url) {
     return send(res, 200, Object.assign({ ok: true, id, status: trk ? trk.status : undefined }, out || {}));
   }
   if (p === 'track') { limit('trk|' + ip, 30, 6e4); return send(res, 200, Core.track(S, url.searchParams.get('id')) || {}); }
-  if (req.method !== 'POST') return send(res, 404, { error: 'bad' });
+  if (req.method !== 'POST' && req.method !== 'PATCH') return send(res, 404, { error: 'bad' });
   const b = await body(req);
   if (p === 'otp') {
     if (!b.dpdp) throw { key: 'needConsent', code: 400 };
@@ -777,6 +777,22 @@ async function api(req, res, url) {
     const out = Core.apply(next, a, 'decideReg', { id, ok, pvc: b.pvc || (ok ? 'PVC-SMG-' + Date.now().toString().slice(-4) : ''), note: b.note || '' }, { now: Date.now() });
     S = next; write(); tell();
     return send(res, 200, Object.assign({ ok: true, id, approved: ok }, out || {}));
+  }
+  const chPayM = /^challans\/([^/]+)(\/pay)?$/.exec(p);
+  if (chPayM && (req.method === 'POST' || req.method === 'PATCH')) {
+    const a = who(req); if (a.role === 'public') throw { key: 'forbidden', code: 403 };
+    const id = decodeURIComponent(chPayM[1]);
+    const bCh = await body(req);
+    const next = structuredClone(S), now = Date.now();
+    if (a.role === 'driver') {
+      Core.apply(next, a, 'payChallan', { id }, { now });
+    } else if (a.role === 'officer' || a.role === 'admin') {
+      const st = chPayM[2] === '/pay' ? 'paid' : (bCh.status || 'paid');
+      Core.apply(next, a, 'setChallan', { id, st }, { now });
+    } else throw { key: 'forbidden', code: 403 };
+    S = next; write(); tell();
+    const list = a.role === 'driver' ? (S.challans || []).filter(c => c.driverId === a.id) : (S.challans || []);
+    return send(res, 200, { ok: true, id, status: 'paid', paidAt: new Date(now).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }), challans: list });
   }
   if (p === 'challans/sync-rto') {
     const a = who(req); if (!['officer', 'admin'].includes(a.role)) throw { key: 'forbidden', code: 403 };
@@ -850,7 +866,7 @@ async function api(req, res, url) {
       }
     }
     S = next;
-    if (['complain', 'book', 'counterBook', 'addChallans', 'sendChallanNotice', 'suspendByChallan', 'setChallan', 'decideDoc', 'decideReg', 'decidePermit', 'submitDoc', 'updateProfile'].includes(b.type) || String(b.type).startsWith('register')) write();
+    if (['complain', 'book', 'counterBook', 'addChallans', 'sendChallanNotice', 'suspendByChallan', 'setChallan', 'payChallan', 'decideDoc', 'decideReg', 'decidePermit', 'submitDoc', 'updateProfile'].includes(b.type) || String(b.type).startsWith('register')) write();
     else save();
     if (b.type === 'decidePermit' && payload.do === 'approve') {
       const pm = (S.permits || []).find(x => x.id === payload.id);
