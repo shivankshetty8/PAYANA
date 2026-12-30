@@ -57,7 +57,7 @@ function phoneNav(N) { const all = N.items, few = all.length <= 5 ? all : all.sl
 const shMore = () => shell(L('More', 'ಇನ್ನಷ್ಟು'), `<ul class="card list0">${NAV().items.slice(Store.actor.role === 'driver' ? 4 : 3).map(x => rowBtn('nav', x[1], x[2], '', `data-v="${x[0]}"`)).join('')}${rowBtn('go', 'gear', L('Settings', 'ಸೆಟ್ಟಿಂಗ್ಸ್'), '', 'data-v="settings"')}</ul>`);
 A.more = () => { ui.sheet = 'more'; render(); }; A.nav = el => { const v = el.dataset.v; if (VIEWS[v]) return go(v); if (v === 'book' && !liveTrip()) ui.done = null; if (ui.view !== roleHome()) { ui.hist = []; ui.view = roleHome(); } tab(v); };
 const rowBtn = (a, i, t, s, x) => `<li><button class="rb" data-a="${a}" ${x || ''}><span class="ri">${ic(i)}</span><span class="grow"><b>${t}</b>${s ? `<span class="ty">${s}</span>` : ''}</span>${ic('go', 20)}</button></li>`;
-const foot = () => `<footer class="foot"><span>${L('Payana · Shivamogga Auto-Rickshaw Service. In an emergency, call 112.', 'ಪಯಣ · ಶಿವಮೊಗ್ಗ ಆಟೋ ಸೇವೆ. ತುರ್ತು ಪರಿಸ್ಥಿತಿಯಲ್ಲಿ 112ಕ್ಕೆ ಕರೆ ಮಾಡಿ.')}</span></footer>`;
+const foot = () => `<footer class="foot"><span>${L('Payana — Hackathon prototype with sample data. Not an official Shivamogga Traffic Police or Government of Karnataka service.', 'ಪಯಣ — ಮಾದರಿ ಡೇಟಾ ಇರುವ ಹ್ಯಾಕಥಾನ್ ಮಾದರಿ. ಇದು ಶಿವಮೊಗ್ಗ ಸಂಚಾರ ಪೊಲೀಸ್ ಅಥವಾ ಕರ್ನಾಟಕ ಸರ್ಕಾರದ ಅಧಿಕೃತ ಸೇವೆಯಲ್ಲ.')}</span></footer>`;
 const hello = () => { const h = +Core.hm(Store.now()).slice(0, 2), n = myName().split(' ')[0]; return `<p class="hi">${h < 12 && h >= 4 ? L('Good morning', 'ಶುಭೋದಯ') : h < 17 && h >= 12 ? L('Good afternoon', 'ಶುಭ ಮಧ್ಯಾಹ್ನ') : L('Good evening', 'ಶುಭ ಸಂಜೆ')}${Store.actor.role === 'officer' || Store.actor.role === 'admin' ? '' : (LANG === 'ur' ? '، ' : ', ') + esc(n)}</p>`; };
 
 /* ---------- first page: sign up, log in, or check an auto without an account ---------- */
@@ -205,7 +205,7 @@ function fareBox() {
   const a = placeOf(F('fa', 's0')), b = placeOf(F('fb', 's1')), V = Store.V;
   const nowDate = new Date(), nightNow = Core.isNightRate(nowDate), istHm = Core.hm(nowDate.getTime());
   const ratePill = nightNow
-    ? `<span class="chip i" style="align-self:flex-start">${ic('moon', 15)} ${L('Night rate (1.5×) · Auto-applied (22:00–05:00 IST)', 'ರಾತ್ರಿ ದರ (1.5×) · ಸ್ವಯಂ ಅನ್ವಯ (22:00–05:00 IST)')}</span>`
+    ? `<span class="chip i" style="align-self:flex-start">${ic('moon', 15)} ${L('Night rate (1.5×) · Auto-applied (22:00–05:30 IST)', 'ರಾತ್ರಿ ದರ (1.5×) · ಸ್ವಯಂ ಅನ್ವಯ (22:00–05:00 IST)')}</span>`
     : `<span class="chip o" style="align-self:flex-start">${L(`Day rate · Auto-applied (${istHm} IST)`, `ಹಗಲು ದರ · ಸ್ವಯಂ ಅನ್ವಯ (${istHm} IST)`)}</span>`;
   let out = '';
   if (a && b && a !== b) {

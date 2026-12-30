@@ -123,7 +123,7 @@ const Store = {
   },
   async api(path, body) { let r; try { r = await fetch('api/' + path, { method: body ? 'POST' : 'GET', headers: Object.assign({ 'Content-Type': 'application/json' }, this.token ? { Authorization: 'Bearer ' + this.token } : {}), body: body ? JSON.stringify(body) : undefined, cache: 'no-store' }); } catch (e) { throw { key: 'net' }; } const j = await r.json().catch(() => ({})); if (!r.ok) { if (r.status === 401) { this.setActor({ role: 'public' }); } throw { key: j.error || 'net' }; } return j; },
   /* an answer asked for before a log in or log out is thrown away and asked again */
-  async pull() { const g = this.gen; const v = await this.api('state'); if (g !== this.gen) return this.pull(); this.V = v; if (this.actor.id && !v.me) this.setActor({ role: 'public' }); },
+  async pull() { const g = this.gen; const v = await this.api('me/view'); if (g !== this.gen) return this.pull(); this.V = v; if (this.actor.id && !v.me) this.setActor({ role: 'public' }); },
   async act(type, p) {
     if (this.mode === 'server') { const o = await this.api('act', { type, p }); if (o.actor) this.setActor(o.actor, o.token || this.token); await this.pull(); this.tell(); return o; }
     const next = JSON.parse(JSON.stringify(this.S)), out = Core.apply(next, this.actor, type, p, { now: Date.now() }); this.S = next;
@@ -343,7 +343,7 @@ async function nightVerifyPdf(d, v, officer, state) {
     // Verification Checklist Table
     T('VERIFICATION CHECKLIST', 60, 540, 24, 800, '#1B2B44');
     const rows = [
-      ['Night Duty Window', '22:00 – 05:00 IST'],
+      ['Night Duty Window', '22:00 – 05:30 IST'],
       ['Active Night Permit', pm ? `VALID (${pm.from} to ${pm.to})` : 'NOT ISSUED / EXPIRED'],
       ['Driving Licence (DL)', docs.dl ? `${docs.dl.status.toUpperCase()} (${docs.dl.number || '-'})` : 'MISSING'],
       ['RC / Permit / FC / PUC / Ins.', ['rc', 'permit', 'fc', 'puc', 'insurance'].map(k => `${k.toUpperCase()}: ${docs[k] ? docs[k].status.toUpperCase() : 'N/A'}`).join('  |  ')],

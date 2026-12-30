@@ -50,10 +50,12 @@ function isNight(state, t) { const f = state.settings.fare, x = hm(t); return f.
 /* Shared helper: auto-detect day vs. night rate strictly from IST (Asia/Kolkata) 24-hour clock */
 function isNightRate(date) {
   const d = date instanceof Date ? date : new Date(date != null ? date : Date.now());
-  const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', hour12: false }).formatToParts(d);
+  const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(d);
   const hPart = parts.find(p => p.type === 'hour');
+  const mPart = parts.find(p => p.type === 'minute');
   const hour = hPart ? parseInt(hPart.value, 10) % 24 : new Date(d.getTime() + IST).getUTCHours();
-  return hour >= 22 || hour < 5;
+  const minute = mPart ? parseInt(mPart.value, 10) : new Date(d.getTime() + IST).getUTCMinutes();
+  return hour >= 22 || hour < 5 || (hour === 5 && minute < 30);
 }
 
 /* ---------- distance along Shivamogga's streets ---------- */
@@ -467,7 +469,20 @@ const ACT = {
     const L = lookup(s, seen, now), c = openCase(s, { kind: 'mismatch', tripId: t.id, passengerId: a.id, driverId: t.driverId, plate: t.expect.plate, standId: t.standId, text: 'Booked ' + t.expect.code + ' (' + t.expect.plate + '), but the auto showed ' + seen + (L.card && L.card.plate !== seen ? ' (' + L.card.plate + ')' : ''), seen }, now);
     notify(s, 'police', 'ID mismatch reported: ' + c.id, 'ಐಡಿ ಹೊಂದಾಣಿಕೆ ಇಲ್ಲ: ' + c.id, now, 'cases'); return { ok: false, caseId: c.id };
   }],
-  payTrip: ['passenger', (s, a, p, now) => { const t = by(s.trips, p.id); mine(a, t, 'passengerId'); need(t.status === 'completed', 'tooSoon'); need(!t.pay, 'tooLate'); t.pay = { how: p.how === 'cash' ? 'cash' : 'upi', at: now, amount: t.fare.total, ref: 'DEMO' + sha256(t.id + now).slice(0, 8).toUpperCase() }; }],
+  payTrip: ['passenger', (s, a, p, now) => {
+    const t = by(s.trips, p.id); mine(a, t, 'passengerId'); need(t.status === 'completed', 'tooSoon'); need(!t.pay, 'tooLate');
+    t.paymentStatus = 'awaiting_driver_confirmation';
+    t.pay = { how: p.how === 'cash' ? 'cash' : 'upi', at: now, amount: t.fare.total, ref: 'DEMO' + sha256(t.id + now).slice(0, 8).toUpperCase(), status: 'awaiting_driver_confirmation' };
+    notify(s, t.driverId, `Passenger marked ${t.pay.how.toUpperCase()} payment of ₹${t.fare.total} (${t.id}). Please confirm receipt.`, `ಪ್ರಯಾಣಿಕರು ₹${t.fare.total} ಪಾವತಿ ಗುರುತಿಸಿದ್ದಾರೆ (${t.id}). ದಯವಿಟ್ಟು ಖಚಿತಪಡಿಸಿ.`, now, 'dhome', { tripId: t.id });
+  }],
+  confirmPayment: ['driver', (s, a, p, now) => {
+    const t = by(s.trips, p.id); mine(a, t, 'driverId'); need(t.status === 'completed', 'tooSoon'); need(t.pay && t.paymentStatus !== 'confirmed', 'bad');
+    t.paymentStatus = 'confirmed';
+    t.pay.status = 'confirmed';
+    t.pay.confirmedAt = now;
+    notify(s, t.passengerId, `Payment of ₹${t.fare.total} confirmed by driver (${t.id}).`, `ಚಾಲಕರು ₹${t.fare.total} ಪಾವತಿಯನ್ನು ಖಚಿತಪಡಿಸಿದ್ದಾರೆ (${t.id}).`, now, 'trips', { tripId: t.id });
+    return { tripId: t.id, paymentStatus: 'confirmed' };
+  }],
   rateTrip: ['passenger', (s, a, p) => {
     const t = by(s.trips, p.id); mine(a, t, 'passengerId'); need(t.status === 'completed', 'tooSoon'); need(!t.rating, 'tooLate');
     const d = by(s.drivers, t.driverId); need(d && d.uid, 'uidOnlyRating');

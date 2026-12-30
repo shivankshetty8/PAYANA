@@ -18,8 +18,8 @@ function seed(now) {
      [idNum, name, kn, gender, owns, stand, phone, ownerName, ownerPhone, rating, overrides] */
   const L = [
     [1, 'Manjunath H', 'ಮಂಜುನಾಥ್ ಹೆಚ್', 'M', 1, 'rly', '5550010001', null, null, [4.9, 4.8, 4.9, 212, 640], {}],
-    [2, 'Ravi Shankar', 'ರವಿ ಶಂಕರ್', 'M', 0, 'rly', '5550010004', 'Ramesh Shetty', '9845044556', [4.4, 4.2, 4.4, 96, 280], {}],
-    [3, 'Imran Pasha', 'ಇಮ್ರಾನ್ ಪಾಷಾ', 'M', 0, 'ksr', '5550010002', 'Suresh Gowda', '9845011223', [4.6, 4.1, 4.5, 130, 402], { fc: -12 }],
+    [2, 'Ravi Shankar', 'ರವಿ ಶಂಕರ್', 'M', 0, 'rly', '5550010004', 'Ramesh Shetty', '90000-00022', [4.4, 4.2, 4.4, 96, 280], {}],
+    [3, 'Imran Pasha', 'ಇಮ್ರಾನ್ ಪಾಷಾ', 'M', 0, 'ksr', '5550010002', 'Suresh Gowda', '90000-00021', [4.6, 4.1, 4.5, 130, 402], { fc: -12 }],
     [5, 'Prakash Naik', 'ಪ್ರಕಾಶ್ ನಾಯ್ಕ್', 'M', 1, 'pvt', '5550010003', null, null, [4.5, 4.4, 4.6, 88, 260], {}]];
   L.forEach(x => {
     const [n, name, kn, gender, owns, stand, phone, ownerName, ownerPhone, b, o] = x, id = 'D-' + String(n).padStart(4, '0'), vid = 'V-' + String(n).padStart(4, '0'), st = o.status || 'approved', pend = st === 'pending', q = 'SMPL', ds = pend ? 'pending' : 'ok';

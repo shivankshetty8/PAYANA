@@ -755,7 +755,17 @@ async function api(req, res, url) {
     req.on('close', () => { clearInterval(hb); live.delete(res); const c = (liveByIp.get(ip) || 1) - 1; c > 0 ? liveByIp.set(ip, c) : liveByIp.delete(ip); });
     return;
   }
-  if (p === 'state') { limit('st|' + ip, 300, 6e4); return send(res, 200, Core.view(S, who(req))); }
+  if (p === 'state') {
+    const a = who(req);
+    if (a.role === 'public') return send(res, 401, { error: 'unauthorized' });
+    if (a.role !== 'admin' && a.role !== 'officer') return send(res, 403, { error: 'forbidden' });
+    limit('st|' + ip, 300, 6e4);
+    return send(res, 200, Core.view(S, a));
+  }
+  if (p === 'me/view') {
+    limit('mv|' + ip, 300, 6e4);
+    return send(res, 200, Core.view(S, who(req)));
+  }
   const pdfm = /^night-permits\/([^/]+)\/pdf$/.exec(p);
   if (pdfm) {
     const pid = decodeURIComponent(pdfm[1]), tok = url.searchParams.get('token') || '';
@@ -793,7 +803,25 @@ async function api(req, res, url) {
     const lat = parseFloat(url.searchParams.get('lat')), lon = parseFloat(url.searchParams.get('lon'));
     return send(res, 200, await reverseGeocode(lat, lon));
   }
-  if (p === 'lookup') { limit('look|' + ip, 120, 6e4); return send(res, 200, Core.lookup(S, url.searchParams.get('c'), Core.clock(S, Date.now()))); }
+  if (p === 'lookup') {
+    limit('look|' + ip, 120, 6e4);
+    const raw = Core.lookup(S, url.searchParams.get('c'), Core.clock(S, Date.now()));
+    const c = raw.card || null;
+    return send(res, 200, {
+      code: raw.code,
+      result: raw.result,
+      night: !!raw.night,
+      plate: (c && c.plate) || raw.plate || null,
+      driverName: c ? c.name : null,
+      driverId: c ? c.id : null,
+      uidType: c ? (c.idType || (c.isTuid ? 'TUID' : 'UID')) : (raw.kind || null),
+      isVerified: raw.result === 'ok',
+      status: raw.result === 'suspended' ? 'Suspended' : raw.result === 'ok' ? 'Active' : raw.result,
+      hasPendingChallans: !!(c && c.challans && c.challans.count > 0),
+      nightPermitValid: !!(c && c.night),
+      docsValid: !!(c && c.docsOk)
+    });
+  }
   if (p === 'drivers/available' && req.method === 'GET') {
     const a = who(req); if (a.role === 'public') throw { key: 'forbidden', code: 403 };
     const now = Date.now();
@@ -1182,27 +1210,48 @@ const rideTimeoutTimer = setInterval(() => {
 }, 15000);
 if (rideTimeoutTimer.unref) rideTimeoutTimer.unref();
 const TYPE = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.webp': 'image/webp', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.json': 'application/json' };
-http.createServer(async (req, res) => {
+const server = http.createServer(async (req, res) => {
   res.setHeader('X-Content-Type-Options', 'nosniff'); res.setHeader('Referrer-Policy', 'no-referrer'); res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
   try {
     const url = new URL(req.url, 'http://x'); if (url.pathname.startsWith('/api/')) return await api(req, res, url);
     let dec; try { dec = decodeURIComponent(url.pathname); } catch (e) { res.writeHead(400); return res.end('Bad request'); }
     const f = path.normalize(path.join(PUB, url.pathname === '/' ? 'index.html' : dec)); if (!f.startsWith(PUB + path.sep) || !fs.existsSync(f) || !fs.statSync(f).isFile()) { res.writeHead(404); return res.end('Not found'); }
+    if (/[/\\]assets[/\\]drivers[/\\][^/\\]+[/\\](dl|rc|permit|fc|puc|insurance|psv_badge)\.svg$/i.test(f)) {
+      const a = who(req);
+      if (a.role !== 'officer' && a.role !== 'admin') {
+        res.writeHead(403, { 'Content-Type': 'application/json' });
+        return res.end(JSON.stringify({ error: 'forbidden', message: 'Unredacted documents require Traffic Police or Admin access.' }));
+      }
+    }
     res.writeHead(200, { 'Content-Type': TYPE[path.extname(f)] || 'application/octet-stream', 'Cache-Control': /\.(webp|woff2)$/.test(f) ? 'public, max-age=86400' : 'no-cache' }); fs.createReadStream(f).pipe(res);
   } catch (e) { if (!e.key) console.error(e); if (!res.headersSent) send(res, e.code >= 400 ? e.code : 400, { error: e.key || 'bad' }); }
-}).listen(PORT, () => {
-  console.log('Payana is running: http://localhost:' + PORT);
-  if (supabase.configured) {
-    supabase.loadState().then(buf => {
-      if (buf) {
-        try { S = seed.trim(open(buf), Date.now()); attachSeededDocs(S); write(); console.log('Loaded encrypted state from Supabase.'); return; } catch (e) { console.error('Supabase decrypt fallback to local:', e.message); }
-      }
-      syncSupabase(S, seal(S));
-    }).catch(e => {
-      console.error('Supabase startup check:', e.message);
-      syncSupabase(S, seal(S));
-    });
-  }
 });
+async function boot() {
+  if (supabase.configured) {
+    try {
+      const loaded = await supabase.loadState();
+      if (loaded && loaded.state === 'ok' && loaded.buffer) {
+        try {
+          S = seed.trim(open(loaded.buffer), Date.now());
+          attachSeededDocs(S);
+          console.log('Loaded encrypted state from Supabase.');
+        } catch (e) {
+          console.error('Supabase decrypt failed — keeping local state without overwriting Supabase:', e.message);
+        }
+      } else if (loaded && loaded.state === 'empty') {
+        if (process.env.AUTO_SEED_DONE !== '1') {
+          console.log('Supabase app_state is confirmed empty; seeding initial data once.');
+          syncSupabase(S, seal(S));
+        } else {
+          console.log('Supabase app_state is empty and AUTO_SEED_DONE=1; skipping auto-seed.');
+        }
+      }
+    } catch (e) {
+      console.error('Supabase load error — keeping local state without overwriting Supabase:', e.message);
+    }
+  }
+  server.listen(PORT, () => console.log('Payana is running: http://localhost:' + PORT));
+}
+boot();
 process.on('SIGTERM', () => { write(); process.exit(0); }); process.on('SIGINT', () => { write(); process.exit(0); });

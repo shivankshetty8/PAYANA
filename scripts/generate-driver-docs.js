@@ -83,6 +83,10 @@ function baseFrame(title, subtitle, accent, body) {
   <text x="669" y="44" text-anchor="middle" font-size="9.5" font-weight="700" fill="#FFFFFF" letter-spacing="0.8">RTO SHIVAMOGGA</text>
   <text x="669" y="57" text-anchor="middle" font-size="11" font-weight="800" fill="#FFFFFF" letter-spacing="1">KA-14</text>
   ${body}
+  <g transform="rotate(-22 380 245)" opacity="0.20" pointer-events="none">
+    <text x="380" y="245" text-anchor="middle" font-size="34" font-weight="900" fill="#B91C1C" letter-spacing="2.5">SAMPLE — NOT AN OFFICIAL DOCUMENT</text>
+    <text x="380" y="278" text-anchor="middle" font-size="14" font-weight="800" fill="#B91C1C" letter-spacing="4">PAYANA DEMO — FOR PROTOTYPE USE ONLY</text>
+  </g>
 </svg>`;
 }
 
@@ -117,7 +121,7 @@ function loadPortraitUri(driverId) {
   return 'data:image/png;base64,' + fs.readFileSync(p).toString('base64');
 }
 
-function dlSvg(d, v, issueDate, dob, addr, portraitUri) {
+function dlSvg(d, v, issueDate, dob, addr, portraitUri, redacted) {
   const init = initialsOf(d.name);
   const photoBox = portraitUri
     ? `<defs><clipPath id="dlPhotoClip"><rect x="38" y="166" width="124" height="152" rx="4"/></clipPath></defs>
@@ -126,7 +130,18 @@ function dlSvg(d, v, issueDate, dob, addr, portraitUri) {
        <rect x="38" y="166" width="124" height="152" rx="4" fill="none" stroke="#BDB8AD" stroke-width="1.5"/>`
     : `<rect x="38" y="166" width="124" height="152" rx="4" fill="#E7E4DC" stroke="#BDB8AD" stroke-width="1.5"/>
        <text x="100" y="250" text-anchor="middle" font-size="40" font-weight="700" fill="#2B2B2B" letter-spacing="1">${esc(init)}</text>
-       <text x="100" y="302" text-anchor="middle" font-size="9.5" font-weight="700" fill="#5C5C5C" letter-spacing="0.8">RTO ID RECORD</text>`;
+       <text x="100" y="302" text-anchor="middle" font-size="9.5" font-weight="700" fill="#5C5C5C" letter-spacing="0.8">SAMPLE RECORD</text>`;
+  const privateBlock = redacted
+    ? `<text x="456" y="286" class="lbl">Date of Birth</text>
+       <rect x="456" y="294" width="180" height="20" rx="3" fill="#E5E3DC"/>
+       <text x="462" y="308" font-size="10.5" font-weight="700" fill="#5C5C5C">REDACTED (DPDP)</text>
+       <text x="190" y="340" class="lbl">Residential Address</text>
+       <rect x="190" y="347" width="380" height="20" rx="3" fill="#E5E3DC"/>
+       <text x="198" y="361" font-size="10.5" font-weight="700" fill="#5C5C5C">REDACTED — VISIBLE TO TRAFFIC POLICE ONLY</text>`
+    : `<text x="456" y="286" class="lbl">Date of Birth</text>
+       <text x="456" y="306" class="val mono">${esc(dob)}</text>
+       <text x="190" y="340" class="lbl">Residential Address</text>
+       <text x="190" y="359" font-size="13" font-weight="600" fill="#3D3D3D">${esc(addr)}</text>`;
   const body = `
     <!-- Smart chip -->
     <rect x="38" y="104" width="60" height="44" rx="6" fill="#D8B65C" stroke="#9B7E32" stroke-width="1.2"/>
@@ -140,7 +155,7 @@ function dlSvg(d, v, issueDate, dob, addr, portraitUri) {
 
     <!-- Primary fields -->
     <text x="190" y="118" class="lbl">Driving Licence Number</text>
-    <text x="190" y="142" class="val-lg mono">${esc(d.docs.dl.no)}</text>
+    <text x="190" y="142" class="val-lg mono">${esc(redacted ? d.docs.dl.no.slice(0, 6) + '••••••' : d.docs.dl.no)}</text>
 
     <text x="190" y="178" class="lbl">Holder Name</text>
     <text x="190" y="198" class="val">${esc(d.name)}</text>
@@ -157,28 +172,23 @@ function dlSvg(d, v, issueDate, dob, addr, portraitUri) {
     <text x="190" y="286" class="lbl">Valid Till (Transport)</text>
     <text x="190" y="306" class="val mono">${esc(d.docs.dl.exp)}</text>
 
-    <text x="456" y="286" class="lbl">Date of Birth</text>
-    <text x="456" y="306" class="val mono">${esc(dob)}</text>
-
-    <text x="190" y="340" class="lbl">Residential Address</text>
-    <text x="190" y="359" font-size="13" font-weight="600" fill="#3D3D3D">${esc(addr)}</text>
+    ${privateBlock}
 
     <!-- Signature & QR -->
-    <line x1="38" y1="406" x2="178" y2="406" stroke="#1A1A1A" stroke-width="1"/>
-    <text x="108" y="422" text-anchor="middle" font-size="10" font-weight="600" fill="#5C5C5C">Holder Signature (${esc(d.name.split(' ')[0])})</text>
+    ${redacted ? `<rect x="38" y="394" width="140" height="22" rx="3" fill="#E5E3DC"/><text x="108" y="409" text-anchor="middle" font-size="9.5" font-weight="700" fill="#5C5C5C">SIGNATURE OMITTED</text>` : `<line x1="38" y1="406" x2="178" y2="406" stroke="#1A1A1A" stroke-width="1"/><text x="108" y="422" text-anchor="middle" font-size="10" font-weight="600" fill="#5C5C5C">Holder Signature (${esc(d.name.split(' ')[0])})</text>`}
     ${barcode(200, 392, 290, 34, d.docs.dl.no)}
     ${qrMini(628, 336, 92, d.docs.dl.no + '|' + d.id)}
-    <text x="38" y="446" font-size="9.5" fill="#6E6A61">Issued under Motor Vehicles Act, 1988 · Transport Department, Government of Karnataka</text>
+    <text x="38" y="446" font-size="9.5" fill="#6E6A61">PAYANA DEMO — SAMPLE DOCUMENT · Not an official Government of Karnataka or RTO ID</text>
   `;
-  return baseFrame('KARNATAKA DRIVING LICENCE', 'Transport Department · Government of Karnataka · Form 7 (Smart Card)', '#1B2B44', body);
+  return baseFrame(redacted ? 'SAMPLE DRIVING LICENCE (REDACTED)' : 'SAMPLE DRIVING LICENCE', 'PAYANA DEMO — SAMPLE DOCUMENT · Form 7 Prototype Preview', '#1B2B44', body);
 }
 
-function rcSvg(d, v, idx, issueDate) {
+function rcSvg(d, v, idx, issueDate, redacted) {
   const isTuid = !d.owns;
   const holder = v.ownerName || d.name;
   const fuel = /electric/i.test(v.model) ? 'ELECTRIC' : /LPG/i.test(v.model) ? 'PETROL / LPG' : 'CNG';
-  const chassis = 'MD2A' + (140000 + idx * 7319) + 'SMG' + (10 + idx);
-  const engine = 'KA14E' + (502100 + idx * 4127);
+  const chassis = redacted ? 'REDACTED (DPDP)' : ('MD2A' + (140000 + idx * 7319) + 'SMG' + (10 + idx));
+  const engine = redacted ? 'REDACTED (DPDP)' : ('KA14E' + (502100 + idx * 4127));
   const ownerBadge = isTuid ? `<rect x="510" y="106" width="212" height="32" rx="4" fill="#FBF3E0" stroke="#D4A017"/><text x="616" y="126" text-anchor="middle" font-size="10.5" font-weight="800" fill="#7A4F01" letter-spacing="0.6">REGISTERED OWNER (TUID AUTO)</text>` : '';
   const body = `
     <text x="38" y="120" class="lbl">Registration Number</text>
@@ -186,7 +196,7 @@ function rcSvg(d, v, idx, issueDate) {
 
     <rect x="330" y="106" width="160" height="44" rx="4" fill="#F1EFEA" stroke="#D5D1C7"/>
     <text x="344" y="123" class="lbl">RC Number</text>
-    <text x="344" y="142" font-size="13.5" font-weight="700" class="mono" fill="#1A1A1A">${esc(v.docs.rc.no)}</text>
+    <text x="344" y="142" font-size="13.5" font-weight="700" class="mono" fill="#1A1A1A">${esc(redacted ? v.docs.rc.no.slice(0, 6) + '••••' : v.docs.rc.no)}</text>
     ${ownerBadge}
 
     <line x1="38" y1="170" x2="722" y2="170" stroke="#E5E3DC"/>
@@ -201,10 +211,10 @@ function rcSvg(d, v, idx, issueDate) {
     <text x="556" y="221" class="val">${esc(fuel)}</text>
 
     <text x="38" y="264" class="lbl">Chassis Number</text>
-    <text x="38" y="285" class="val mono">${esc(chassis)}</text>
+    <text x="38" y="285" class="val mono" fill="${redacted ? '#5C5C5C' : '#1A1A1A'}">${esc(chassis)}</text>
 
     <text x="330" y="264" class="lbl">Engine Number</text>
-    <text x="330" y="285" class="val mono">${esc(engine)}</text>
+    <text x="330" y="285" class="val mono" fill="${redacted ? '#5C5C5C' : '#1A1A1A'}">${esc(engine)}</text>
 
     <text x="556" y="264" class="lbl">Vehicle Class</text>
     <text x="556" y="285" class="val">3-Wheeler (Pass.)</text>
@@ -218,12 +228,12 @@ function rcSvg(d, v, idx, issueDate) {
     <text x="556" y="328" class="lbl">Registering Authority</text>
     <text x="556" y="349" class="val">RTO Shivamogga</text>
 
-    ${rtoStamp(578, 405, 42, 'RTO SHIVAMOGGA', 'RC REG', '#1B4B3A')}
+    ${rtoStamp(578, 405, 42, 'SAMPLE', 'DEMO', '#B91C1C')}
     ${barcode(38, 390, 320, 34, v.plate + '|' + v.docs.rc.no)}
     ${qrMini(642, 336, 80, v.docs.rc.no + '|' + v.plate)}
-    <text x="38" y="446" font-size="9.5" fill="#6E6A61">Parivahan Smart Card Layout · Registering Authority, Shivamogga (KA-14), Karnataka</text>
+    <text x="38" y="446" font-size="9.5" fill="#6E6A61">PAYANA DEMO — SAMPLE DOCUMENT · Not an official Government of Karnataka RC</text>
   `;
-  return baseFrame('REGISTRATION CERTIFICATE (RC)', 'Form 23A · Motor Vehicles Department · Government of Karnataka', '#1B4B3A', body);
+  return baseFrame(redacted ? 'SAMPLE REGISTRATION CERTIFICATE (REDACTED)' : 'SAMPLE REGISTRATION CERTIFICATE (RC)', 'PAYANA DEMO — SAMPLE DOCUMENT · Form 23A Prototype Preview', '#1B4B3A', body);
 }
 
 function permitSvg(d, v, issueDate) {
@@ -466,8 +476,10 @@ s.drivers.forEach((d, idx) => {
   const portraitUri = loadPortraitUri(d.id);
   const files = {
     'photo.svg': photoSvg(d),
-    'dl.svg': dlSvg(d, v, issueDate, DOBS[idx % DOBS.length], DOCTORS_ADDRS[idx % DOCTORS_ADDRS.length], portraitUri),
-    'rc.svg': rcSvg(d, v, idx, issueDate),
+    'dl.svg': dlSvg(d, v, issueDate, DOBS[idx % DOBS.length], DOCTORS_ADDRS[idx % DOCTORS_ADDRS.length], portraitUri, false),
+    'dl_redacted.svg': dlSvg(d, v, issueDate, DOBS[idx % DOBS.length], DOCTORS_ADDRS[idx % DOCTORS_ADDRS.length], portraitUri, true),
+    'rc.svg': rcSvg(d, v, idx, issueDate, false),
+    'rc_redacted.svg': rcSvg(d, v, idx, issueDate, true),
     'permit.svg': permitSvg(d, v, issueDate),
     'fc.svg': fcSvg(d, v, idx, inspectDate),
     'puc.svg': pucSvg(d, v, idx, testDate),

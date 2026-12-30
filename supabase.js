@@ -36,7 +36,7 @@ async function fetchTimed(url, opts) {
 }
 
 async function loadState() {
-  if (!configured) return null;
+  if (!configured) return { state: 'unconfigured', buffer: null };
   const url = `${SUPABASE_URL}/rest/v1/app_state?id=eq.${encodeURIComponent(ROW_ID)}&select=payload,updated_at`;
   const r = await fetchTimed(url, { headers: headers() });
   if (!r.ok) {
@@ -44,8 +44,8 @@ async function loadState() {
     throw new Error(`Supabase load failed (${r.status}): ${txt.slice(0, 200)}`);
   }
   const rows = await r.json();
-  if (!Array.isArray(rows) || !rows.length || !rows[0].payload) return null;
-  return Buffer.from(rows[0].payload, 'base64');
+  if (!Array.isArray(rows) || !rows.length || !rows[0].payload) return { state: 'empty', buffer: null };
+  return { state: 'ok', buffer: Buffer.from(rows[0].payload, 'base64') };
 }
 
 async function upsertTable(table, rows) {
