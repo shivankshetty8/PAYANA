@@ -740,6 +740,15 @@ async function api(req, res, url) {
   }
   if (p === 'route') { limit('rt|' + ip, 120, 6e4); return send(res, 200, await routeCalc(b || {})); }
   if (p === 'geocode') { limit('gc|' + ip, 60, 6e4); return send(res, 200, await geocodePlace(b || {})); }
+  const drvDecM = /^drivers\/([^/]+)\/(approve|reject)$/.exec(p);
+  if (drvDecM) {
+    const a = who(req); if (a.role !== 'admin') throw { key: 'forbidden', code: 403 };
+    const id = decodeURIComponent(drvDecM[1]), ok = drvDecM[2] === 'approve';
+    const next = structuredClone(S);
+    const out = Core.apply(next, a, 'decideReg', { id, ok, pvc: b.pvc || (ok ? 'PVC-SMG-' + Date.now().toString().slice(-4) : ''), note: b.note || '' }, { now: Date.now() });
+    S = next; write(); tell();
+    return send(res, 200, Object.assign({ ok: true, id, approved: ok }, out || {}));
+  }
   if (p === 'challans/sync-rto') {
     const a = who(req); if (!['officer', 'admin'].includes(a.role)) throw { key: 'forbidden', code: 403 };
     limit('rto|' + ip, 20, 6e4);

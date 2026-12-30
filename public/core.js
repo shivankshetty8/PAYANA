@@ -439,7 +439,12 @@ const ACT = {
     if (p.owns) { const v = p.vehicle || {}, plate = clip(v.plate, 16).toUpperCase().trim(); need(PLATE.test(plate), 'badPlate'); need(!s.vehicles.some(x => x.plate.replace(/\W/g, '') === plate.replace(/\W/g, '')), 'plateUsed');
       let vid = nid(s, 'V'); while (s.vehicles.some(x => x.id === vid)) vid = nid(s, 'V');
       const x = { id: vid, plate, model: clip(v.model, 40) || 'Auto-rickshaw', ownerId: d.id, status: 'pending', at: now, docs: {} }; DOCS.vehicle.forEach(k => { x.docs[k] = cleanDoc(v[k] || {}); }); x.code = code('V', x.id + plate); s.vehicles.push(x); d.vehicleId = x.id; }
-    s.drivers.push(d); notify(s, 'police', 'New driver registration: ' + d.name, 'ಹೊಸ ಚಾಲಕ ನೋಂದಣಿ: ' + d.name, now, 'drivers'); return { id: d.id, role: 'driver', name: d.name, phone: d.phone };
+    s.drivers.push(d);
+    const vPlate = d.vehicleId ? (by(s.vehicles, d.vehicleId) || {}).plate : 'Rented Auto (TUID)';
+    (s.users || []).filter(u => u.role === 'admin' && u.active).forEach(adm => {
+      notify(s, adm.id, `New Driver Approval Request: ${d.name} (${vPlate})`, `ಹೊಸ ಚಾಲಕ ಅನುಮೋದನೆ ವಿನಂತಿ: ${d.name} (${vPlate})`, now, 'approvals', { approvalReq: true, driverId: d.id, prio: 1 });
+    });
+    return { id: d.id, role: 'driver', name: d.name, phone: d.phone };
   }],
 
   /* passenger */
@@ -644,16 +649,16 @@ const ACT = {
   contestChallan: ['driver', (s, a, p, now) => { const c = by(s.challans, p.id); mine(a, c, 'driverId'); need(c.status === 'unpaid', 'tooLate'); need(clip(p.text).trim(), 'needText'); c.status = 'contested'; c.contest = { text: clip(p.text, 300), at: now }; notify(s, 'police', 'Challan contested: ' + c.id, 'ಚಲನ್ ಪ್ರಶ್ನಿಸಲಾಗಿದೆ: ' + c.id, now, 'challans'); }],
   returnItem: ['driver', (s, a, p, now) => { const t = by(s.trips, p.id); mine(a, t, 'driverId'); need(t.lost, 'bad'); t.lost.status = p.found ? 'found' : 'notfound'; const c = by(s.cases, t.lost.caseId); if (c) { c.log.push({ at: now, st: p.found ? 'found' : 'notfound', by: a.id }); c.status = 'ack'; } if (t.passengerId) notify(s, t.passengerId, p.found ? 'The driver has your item' : 'The driver did not find your item', p.found ? 'ನಿಮ್ಮ ವಸ್ತು ಚಾಲಕರ ಬಳಿ ಇದೆ' : 'ಚಾಲಕರಿಗೆ ನಿಮ್ಮ ವಸ್ತು ಸಿಕ್ಕಿಲ್ಲ', now, 'rides'); }],
 
-  /* traffic police */
-  decideReg: ['police', (s, a, p, now) => {
-    const d = by(s.drivers, p.id); need(d && d.status === 'pending', 'tooLate');
+  /* traffic police & admin */
+  decideReg: ['admin', (s, a, p, now) => {
+    const d = by(s.drivers, p.id); need(d && ['pending', 'pending_approval'].includes(d.status), 'tooLate');
     if (!p.ok) { need(clip(p.note).trim(), 'needNote'); d.status = 'rejected'; d.note = clip(p.note, 200); notify(s, d.id, 'Registration not approved: ' + d.note, 'ನೋಂದಣಿ ಅನುಮೋದನೆ ಆಗಿಲ್ಲ: ' + d.note, now, 'home'); return; }
-    need(p.pvc, 'needPvc'); ['dl', 'badge'].forEach(k => { d.docs[k].status = 'ok'; }); d.docs.pvc = { no: clip(p.pvc, 40).toUpperCase(), exp: dateStr(now + 365 * DAY), status: 'ok' };
+    need(p.pvc, 'needPvc'); ['dl', 'badge'].forEach(k => { if (d.docs[k]) d.docs[k].status = 'ok'; }); d.docs.pvc = { no: clip(p.pvc, 40).toUpperCase(), exp: dateStr(now + 365 * DAY), status: 'ok' };
     d.status = 'approved'; d.smg = 'SMG ' + (2000 + nextNo(s, 'SMG')); const v = vehOf(s, d);
-    if (d.owns && v) { v.status = 'approved'; DOCS.vehicle.forEach(k => { v.docs[k].status = 'ok'; }); d.uid = code('U', d.id + '|' + d.phone); } else { d.vehicleId = null; d.tuid = null; }
-    notify(s, d.id, 'You are approved. Your number is ' + d.smg, 'ನಿಮ್ಮ ನೋಂದಣಿ ಅನುಮೋದನೆಯಾಗಿದೆ. ನಿಮ್ಮ ಸಂಖ್ಯೆ ' + d.smg, now, 'home');
+    if (d.owns && v) { v.status = 'approved'; DOCS.vehicle.forEach(k => { if (v.docs[k]) v.docs[k].status = 'ok'; }); d.uid = code('U', d.id + '|' + d.phone); } else { d.vehicleId = null; d.tuid = null; }
+    notify(s, d.id, 'Approved by Payana Admin! Your number is ' + d.smg, 'ಪಯಣ ಆಡಳಿತಾಧಿಕಾರಿ ಅನುಮೋದನೆ! ನಿಮ್ಮ ಸಂಖ್ಯೆ ' + d.smg, now, 'home');
   }],
-  decideDoc: ['police', (s, a, p, now) => { const o = p.who === 'vehicle' ? by(s.vehicles, p.id) : by(s.drivers, p.id), x = o && o.docs[p.k]; need(x, 'tooLate'); x.status = p.ok ? 'ok' : 'rejected'; x.by = a.id; x.checkedAt = now; const d = p.who === 'vehicle' ? by(s.drivers, o.ownerId) : o; if (d) notify(s, d.id, (p.ok ? 'Document verified: ' : 'Document flagged/revoked: ') + p.k.toUpperCase(), (p.ok ? 'ದಾಖಲೆ ಅನುಮೋದನೆ: ' : 'ದಾಖಲೆ ತಿರಸ್ಕಾರ: ') + p.k.toUpperCase(), now, 'docs'); }],
+  decideDoc: ['admin', (s, a, p, now) => { const o = p.who === 'vehicle' ? by(s.vehicles, p.id) : by(s.drivers, p.id), x = o && o.docs[p.k]; need(x, 'tooLate'); x.status = p.ok ? 'ok' : 'rejected'; x.by = a.id; x.checkedAt = now; const d = p.who === 'vehicle' ? by(s.drivers, o.ownerId) : o; if (d) notify(s, d.id, (p.ok ? 'Document verified by Admin: ' : 'Document flagged/revoked by Admin: ') + p.k.toUpperCase(), (p.ok ? 'ದಾಖಲೆ ಅನುಮೋದನೆ: ' : 'ದಾಖಲೆ ತಿರಸ್ಕಾರ: ') + p.k.toUpperCase(), now, 'docs'); }],
   setStatus: ['police', (s, a, p, now) => { const d = by(s.drivers, p.id); need(d && ['approved', 'suspended'].includes(d.status), 'tooLate'); need(p.on || clip(p.note).trim(), 'needNote'); d.status = p.on ? 'approved' : 'suspended'; d.note = clip(p.note, 200); if (!p.on) d.online = false; notify(s, d.id, p.on ? 'Your registration is active again' : 'Your registration is suspended: ' + d.note, p.on ? 'ನಿಮ್ಮ ನೋಂದಣಿ ಮತ್ತೆ ಸಕ್ರಿಯವಾಗಿದೆ' : 'ನಿಮ್ಮ ನೋಂದಣಿ ಅಮಾನತು: ' + d.note, now, 'home'); }],
   awardMilestone: ['police', (s, a, p, now) => {
     const d = by(s.drivers, p.driverId || p.id); need(d, 'bad');
