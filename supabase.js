@@ -79,6 +79,7 @@ function mapRows(state, sealedBuffer, Core) {
     const v = vehById(d.vehicleId);
     const active = Core && Core.activePermit ? Core.activePermit(state, d, nowMs) : null;
     const ratingObj = Core && Core.stats ? Core.stats(state, d) : { driver: 0 };
+    const documents = Core && Core.buildDocuments ? Core.buildDocuments(state, d, nowMs, false) : {};
     return {
       id: d.id,
       name: d.name || '',
@@ -86,7 +87,7 @@ function mapRows(state, sealedBuffer, Core) {
       uid_type: d.uid ? 'UID' : (d.owns ? 'owner_pending' : 'TUID'),
       permit_status: active ? 'active' : 'none',
       rating: +((ratingObj.driver || 0).toFixed(2)),
-      data: d,
+      data: Object.assign({}, d, { documents }),
       updated_at: nowIso
     };
   });

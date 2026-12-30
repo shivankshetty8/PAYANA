@@ -198,12 +198,42 @@ function refundSummary(s, d) {
   const pend = d ? (s.trips || []).filter(t => t.driverId === d.id && t.refund && t.refund.status === 'pending') : [];
   return { count: pend.length, total: sum(pend.map(t => t.refund.amount)) };
 }
+const maskDocNo = n => { const s = String(n || '').trim(); return s.length <= 4 ? s : '••••' + s.slice(-4); };
+function buildDocuments(s, d, now, masked) {
+  const v = vehOf(s, d);
+  const map = [
+    ['dl', 'Driving License', d && d.docs && d.docs.dl, 'driver'],
+    ['rc', 'RC Card', v && v.docs && v.docs.rc, 'vehicle'],
+    ['permit', 'Auto Permit', v && v.docs && v.docs.permit, 'vehicle'],
+    ['fc', 'Fitness Certificate', v && v.docs && v.docs.fc, 'vehicle'],
+    ['insurance', 'Insurance', v && v.docs && v.docs.ins, 'vehicle'],
+    ['psv_badge', 'PSV Badge', d && d.docs && d.docs.badge, 'driver']
+  ];
+  const out = {};
+  map.forEach(([key, label, doc, who]) => {
+    const rawNo = doc && doc.no ? doc.no : '';
+    const st = docState(doc, now);
+    out[key] = {
+      key, label, who,
+      coreKey: key === 'insurance' ? 'ins' : key === 'psv_badge' ? 'badge' : key,
+      targetId: who === 'vehicle' ? (v ? v.id : null) : (d ? d.id : null),
+      number: masked ? maskDocNo(rawNo) : rawNo,
+      expiry: doc && doc.exp ? doc.exp : null,
+      status: st,
+      imageUrl: doc && doc.file && /^data:image\//.test(doc.file) ? doc.file : null,
+      isPdf: !!(doc && doc.file && /^data:application\/pdf/.test(doc.file))
+    };
+  });
+  return out;
+}
 function card(s, d, now) {
   const v = vehOf(s, d), r = stats(s, d), p = activePermit(s, d, now), challans = challanSummary(s, d, now), flags = complianceFlags(s, d, now), pendingRefund = refundSummary(s, d);
   const milestones = (d.milestones || []).map(m => ({ id: m.id, title: m.title, note: m.note, at: m.at }));
   const uidRatings = d.uid ? { avg: +(r.driver.toFixed(1)), count: r.n, badges: badgeSummary(s, d) } : null;
+  const fullDocs = buildDocuments(s, d, now, true);
+  const maskedPreview = { dl: fullDocs.dl, rc: fullDocs.rc };
   return { id: d.id, name: d.name, kn: d.kn, photo: d.photo, look: d.look, gender: d.gender, smg: d.smg, idType: d.uid ? 'UID' : 'TUID', plate: v ? v.plate : '', model: v ? v.model : '', standId: d.standId, online: d.online, status: d.status, markAt: markAt(s, d, now), q: d.queued || 0,
-    docs: docList(s, d, now).map(x => ({ k: x.k, who: x.who, st: x.st })), docsOk: docsOk(s, d, now), night: !!p, permitSt: flags.permitSt, challans, flags, pendingRefund, milestones, uidRatings, gps: d.gps || null, r, why: whyNot(s, d, now), women: womenOk(s, d, now) };
+    docs: docList(s, d, now).map(x => ({ k: x.k, who: x.who, st: x.st })), docPreviews: maskedPreview, docsOk: docsOk(s, d, now), night: !!p, permitSt: flags.permitSt, challans, flags, pendingRefund, milestones, uidRatings, gps: d.gps || null, r, why: whyNot(s, d, now), women: womenOk(s, d, now) };
 }
 /* what anyone sees after scanning a code: no phone, address or document numbers */
 function lookup(s, raw, now) {
@@ -555,7 +585,7 @@ const ACT = {
     if (d.owns && v) { v.status = 'approved'; DOCS.vehicle.forEach(k => { v.docs[k].status = 'ok'; }); d.uid = code('U', d.id + '|' + d.phone); } else { d.vehicleId = null; d.tuid = null; }
     notify(s, d.id, 'You are approved. Your number is ' + d.smg, 'ನಿಮ್ಮ ನೋಂದಣಿ ಅನುಮೋದನೆಯಾಗಿದೆ. ನಿಮ್ಮ ಸಂಖ್ಯೆ ' + d.smg, now, 'home');
   }],
-  decideDoc: ['police', (s, a, p, now) => { const o = p.who === 'vehicle' ? by(s.vehicles, p.id) : by(s.drivers, p.id), x = o && o.docs[p.k]; need(x && x.status === 'pending', 'tooLate'); x.status = p.ok ? 'ok' : 'rejected'; x.by = a.id; const d = p.who === 'vehicle' ? by(s.drivers, o.ownerId) : o; if (d) notify(s, d.id, (p.ok ? 'Document approved: ' : 'Document rejected: ') + p.k.toUpperCase(), (p.ok ? 'ದಾಖಲೆ ಅನುಮೋದನೆ: ' : 'ದಾಖಲೆ ತಿರಸ್ಕಾರ: ') + p.k.toUpperCase(), now, 'docs'); }],
+  decideDoc: ['police', (s, a, p, now) => { const o = p.who === 'vehicle' ? by(s.vehicles, p.id) : by(s.drivers, p.id), x = o && o.docs[p.k]; need(x, 'tooLate'); x.status = p.ok ? 'ok' : 'rejected'; x.by = a.id; x.checkedAt = now; const d = p.who === 'vehicle' ? by(s.drivers, o.ownerId) : o; if (d) notify(s, d.id, (p.ok ? 'Document verified: ' : 'Document flagged/revoked: ') + p.k.toUpperCase(), (p.ok ? 'ದಾಖಲೆ ಅನುಮೋದನೆ: ' : 'ದಾಖಲೆ ತಿರಸ್ಕಾರ: ') + p.k.toUpperCase(), now, 'docs'); }],
   setStatus: ['police', (s, a, p, now) => { const d = by(s.drivers, p.id); need(d && ['approved', 'suspended'].includes(d.status), 'tooLate'); need(p.on || clip(p.note).trim(), 'needNote'); d.status = p.on ? 'approved' : 'suspended'; d.note = clip(p.note, 200); if (!p.on) d.online = false; notify(s, d.id, p.on ? 'Your registration is active again' : 'Your registration is suspended: ' + d.note, p.on ? 'ನಿಮ್ಮ ನೋಂದಣಿ ಮತ್ತೆ ಸಕ್ರಿಯವಾಗಿದೆ' : 'ನಿಮ್ಮ ನೋಂದಣಿ ಅಮಾನತು: ' + d.note, now, 'home'); }],
   awardMilestone: ['police', (s, a, p, now) => {
     const d = by(s.drivers, p.driverId || p.id); need(d, 'bad');
@@ -673,6 +703,6 @@ function upgrade(s) {
   GEO.stands.forEach(st => { if (!existing.has(st.id)) s.stands.push(Object.assign({ open: true }, st)); else { const cur = s.stands.find(x => x.id === st.id); if (cur.virtual == null) cur.virtual = !!st.virtual; } });
   return s;
 }
-const CORE = { upgrade, markAt, stale, GEO, DAY, sha256, code, clock, hm, dateStr, isNight, route, crow, fare, DOCS, docState, daysLeft, docList, docsOk, permitState, activePermit, permitCheck, challanAge, challanSummary, complianceFlags, refundSummary, fleetTelemetry, hasActiveRental, BADGES, MILESTONE_PRESETS, badgeSummary, topUidDrivers, stats, card, lookup, KINDS, OFFENCES, sortText, suggest, learned, forecast, retain, TERMS, auditCheck, apply, view, track, login, demand, idCode, whyNot, by, actions: Object.keys(ACT), PLATE };
+const CORE = { upgrade, markAt, stale, GEO, DAY, sha256, code, clock, hm, dateStr, isNight, route, crow, fare, DOCS, docState, daysLeft, docList, docsOk, buildDocuments, permitState, activePermit, permitCheck, challanAge, challanSummary, complianceFlags, refundSummary, fleetTelemetry, hasActiveRental, BADGES, MILESTONE_PRESETS, badgeSummary, topUidDrivers, stats, card, lookup, KINDS, OFFENCES, sortText, suggest, learned, forecast, retain, TERMS, auditCheck, apply, view, track, login, demand, idCode, whyNot, by, actions: Object.keys(ACT), PLATE };
 if (typeof module !== 'undefined') module.exports = CORE; else root.Core = CORE;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1,7 +1,7 @@
 /* Page control: which screen shows, clicks, live updates, maps, the demo guide. */
 'use strict';
 const VIEWS = { login: vLogin, join: vJoin, check: vCheck, local: vLocal, settings: vSettings, data: vData, terms: vTerms, ride: vRide, drive: vDrive, police: vPolice };
-const SHEETS = { report: shReport, sos: shSos, lost: shLost, complain: shComplain, qr: shQr, profile: shProfile, bribe: shBribe, rideDetail: shRideDetail, driver: shDriver, veh: shVeh, permit: shPermit, case: shCase, challan: shChallan, import: shImport, wa: shWa, stand: shStand, langs: shLangs, more: shMore, track: shTrack, consent: shConsent, notes: shNotes, demo: shDemo };
+const SHEETS = { report: shReport, sos: shSos, lost: shLost, complain: shComplain, qr: shQr, profile: shProfile, bribe: shBribe, rideDetail: shRideDetail, docLight: shDocLight, dlRc: shDlRc, driver: shDriver, veh: shVeh, permit: shPermit, case: shCase, challan: shChallan, import: shImport, wa: shWa, stand: shStand, langs: shLangs, more: shMore, track: shTrack, consent: shConsent, notes: shNotes, demo: shDemo };
 let dirty = false, lastView = '';
 function render() {
   const need_ = { ride: 'passenger', drive: 'driver', police: ['officer', 'admin'] }[ui.view]; if (need_ && !(Store.V.me && [].concat(need_).includes(Store.actor.role))) ui.view = Store.V.me ? roleHome() : 'login'; if (ui.view === 'local' && !Store.V.me) ui.view = 'login'; if (ui.view === 'join' && Store.actor.role !== 'guest') ui.view = Store.V.me ? roleHome() : 'login'; if (ui.view === 'login' && Store.V.me) ui.view = roleHome(); if (needsTerms() && !['data', 'terms'].includes(ui.view)) ui.sheet = 'consent'; TITLE = BAND = '';

@@ -157,6 +157,25 @@ const Voice = {
     toast(L('This browser has no voice for this language. Chrome on Android and Microsoft Edge have one.', 'ಈ ಬ್ರೌಸರ್‌ನಲ್ಲಿ ಈ ಭಾಷೆಯ ಧ್ವನಿ ಇಲ್ಲ. ಆಂಡ್ರಾಯ್ಡ್ ಕ್ರೋಮ್ ಮತ್ತು ಮೈಕ್ರೋಸಾಫ್ಟ್ ಎಡ್ಜ್‌ನಲ್ಲಿ ಇದೆ.'), 1);
   }
 };
+/* realistic Karnataka Transport / Parivahan-style digital document card (or uploaded image) */
+function docPreviewCard(doc, driver, plate, opts) {
+  opts = opts || {}; const mini = !!opts.mini, masked = !!opts.masked;
+  if (!doc) return '';
+  if (doc.imageUrl && /^data:image\//.test(doc.imageUrl)) {
+    return `<img class="pcard-img ${mini ? 'mini' : ''}" src="${esc(doc.imageUrl)}" alt="${esc(doc.label)}">`;
+  }
+  const st = doc.status || 'valid';
+  const wmCls = ['valid', 'soon', 'ok', 'active'].includes(st) ? 'ok' : st === 'pending' ? 'pend' : 'bad';
+  const wmTxt = wmCls === 'ok' ? 'VERIFIED' : wmCls === 'pend' ? 'PENDING' : st.toUpperCase();
+  const titles = { dl: 'Driving Licence', rc: 'Registration Cert. (RC)', permit: 'Contract Carriage Permit', fc: 'Fitness Certificate (FC)', insurance: 'Motor Insurance', psv_badge: 'PSV Driver Badge' };
+  const head = titles[doc.key] || doc.label || 'Document';
+  const expStr = doc.expiry ? day(doc.expiry) : (st === 'missing' ? 'Not uploaded' : '-');
+  const numStr = doc.number || '—';
+  const addrRow = mini ? '' : masked
+    ? `<span class="ty" style="font-size:.7rem;color:#56647A">Address: [Masked] · DOB: ••/••/••••</span>`
+    : `<span class="ty" style="font-size:.7rem;color:#56647A">Issuing Authority: RTO Shivamogga (KA-14)</span>`;
+  return `<div class="pcard ${esc(doc.key)} ${mini ? 'mini' : ''}"><div class="pcard-hd"><b>${esc(head)}</b><span>KA · PARIVAHAN</span></div><div class="pcard-bd">${face(driver, mini ? 30 : 54)}<div class="pcard-meta"><span class="pnum">${esc(numStr)}</span><b>${esc(driver ? nm(driver) : '')}</b>${plate ? `<span>Reg: <b class="ltr">${esc(plate)}</b></span>` : ''}<span>Valid till: <b>${esc(expStr)}</b></span>${addrRow}</div></div><span class="pcard-wm ${wmCls}">${esc(wmTxt)}</span></div>`;
+}
 const mark = () => $$('[data-a=say]').forEach(b => { b.innerHTML = ic(Voice.on ? 'stop' : 'say'); b.setAttribute('aria-pressed', Voice.on); });
 
 /* ---------- small interface tools ---------- */

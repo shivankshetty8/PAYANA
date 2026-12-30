@@ -85,6 +85,30 @@ label.fl{display:flex;flex-direction:column;gap:.375rem;font-size:.9375rem;font-
 .fare-hero{background:var(--navy-t);border:1.5px solid var(--acc);border-radius:var(--r);padding:1rem 1.125rem;display:grid;gap:.65rem}
 .fare-hero-top{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:.5rem}
 .fare-hero-meta{display:flex;gap:.5rem;flex-wrap:wrap}
+/* Karnataka Transport / Parivahan-style digital document cards */
+.doc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5rem,1fr));gap:.65rem}
+.doc-thumb{border:1px solid var(--line);border-radius:var(--rs);background:var(--card);padding:0;overflow:hidden;text-align:start;display:flex;flex-direction:column;transition:transform .12s,box-shadow .12s}
+.doc-thumb:hover{transform:translateY(-1px);box-shadow:0 4px 12px rgba(11,46,99,.15)}
+.doc-thumb-cap{padding:.4rem .55rem;display:flex;justify-content:space-between;align-items:center;gap:.35rem;font-size:.75rem;font-weight:700;background:var(--card)}
+.pcard{position:relative;background:linear-gradient(135deg,#F7FAFF 0%,#EAF1FB 100%);border:1.5px solid #B7C8E2;border-radius:10px;padding:.85rem;color:#0A1B33;overflow:hidden;display:grid;gap:.55rem;font-family:var(--font)}
+.pcard.rc{background:linear-gradient(135deg,#F4FBF7 0%,#E3F4EB 100%);border-color:#9AD0B7}
+.pcard.permit,.pcard.fc{background:linear-gradient(135deg,#FFFDF3 0%,#F9F0D3 100%);border-color:#E0C980}
+.pcard.insurance{background:linear-gradient(135deg,#F9F6FF 0%,#EDE6FA 100%);border-color:#C6B7E8}
+.pcard.psv_badge{background:linear-gradient(135deg,#F4F7FC 0%,#E2E9F7 100%);border-color:#A8BBE0}
+.pcard-hd{display:flex;justify-content:space-between;align-items:center;gap:.5rem;border-bottom:1.5px solid rgba(11,46,99,.18);padding-bottom:.35rem}
+.pcard-hd b{font-size:.72rem;letter-spacing:.04em;text-transform:uppercase;color:#0B2E63}
+.pcard-hd span{font-size:.66rem;font-weight:800;color:#fff;background:#0B2E63;padding:.1rem .4rem;border-radius:4px;white-space:nowrap}
+.pcard-bd{display:flex;gap:.65rem;align-items:center}
+.pcard-meta{display:grid;gap:.18rem;font-size:.78rem;line-height:1.3;min-width:0}
+.pcard-meta .pnum{font:800 .88rem/1.25 ui-monospace,Menlo,Consolas,monospace;color:#0B2E63;overflow-wrap:anywhere}
+.pcard-wm{position:absolute;right:-.6rem;bottom:.65rem;transform:rotate(-18deg);font-size:.8rem;font-weight:900;letter-spacing:.12em;padding:.12rem .8rem;border:2px solid;border-radius:4px;opacity:.26;pointer-events:none}
+.pcard-wm.ok{color:#05704A;border-color:#05704A}.pcard-wm.bad{color:#C0271B;border-color:#C0271B}.pcard-wm.pend{color:#9A6700;border-color:#9A6700}
+.pcard.mini{padding:.45rem;gap:.28rem;border-radius:0;border:0;border-bottom:1px solid var(--line-2)}
+.pcard.mini .pcard-hd{padding-bottom:.2rem}.pcard.mini .pcard-hd b{font-size:.58rem}.pcard.mini .pcard-hd span{font-size:.52rem;padding:.05rem .25rem}
+.pcard.mini .pcard-meta{font-size:.62rem}.pcard.mini .pcard-meta .pnum{font-size:.64rem}
+.pcard.mini .pcard-wm{font-size:.56rem;bottom:.35rem;right:-.5rem}
+.pcard-img{width:100%;max-height:16rem;object-fit:contain;border-radius:8px;background:#fff;border:1px solid var(--line)}
+.pcard-img.mini{height:5.6rem;object-fit:cover;border-radius:0;border:0}
 .dname{position:absolute;left:1.7rem;top:-.1rem;background:#fff;border-radius:6px;padding:.1rem .5rem;font-weight:700;font-size:.8125rem;white-space:nowrap;box-shadow:0 1px 5px rgba(11,46,99,.25);color:var(--ink)}.dname.l{left:auto;right:1.7rem}.leaflet-bar a{color:var(--acc)}
 
 /* ---------- frame ---------- */
