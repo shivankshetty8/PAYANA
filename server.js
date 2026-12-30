@@ -1127,7 +1127,7 @@ async function api(req, res, url) {
   if (p === 'reset') { if (!DEMO) throw { key: 'forbidden', code: 403 }; limit('rst|' + ip, 5, 6e4); S = seed(Date.now()); sessions.clear(); save(); send(res, 200, {}); return tell(); }
   send(res, 404, { error: 'bad' });
 }
-const WAIT_TIMEOUT_MS = 105000;
+const WAIT_TIMEOUT_MS = 60000;
 function ptDistKm(a, b) {
   if (!Array.isArray(a) || !Array.isArray(b) || !isFinite(a[0]) || !isFinite(a[1]) || !isFinite(b[0]) || !isFinite(b[1])) return 999;
   const R = 6371, dLat = (b[0] - a[0]) * Math.PI / 180, dLon = (b[1] - a[1]) * Math.PI / 180;

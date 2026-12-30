@@ -272,7 +272,7 @@ setInterval(() => {
   if (!el) return;
   const reqAt = Number(el.dataset.req || 0);
   if (!reqAt) return;
-  const rem = Math.max(0, Math.ceil((reqAt + 105000 - Date.now()) / 1000));
+  const rem = Math.max(0, Math.ceil((reqAt + 60000 - Date.now()) / 1000));
   el.textContent = String(Math.floor(rem / 60)).padStart(2, '0') + ':' + String(rem % 60).padStart(2, '0');
 }, 1000);
 A.consentDriver = async el => {
